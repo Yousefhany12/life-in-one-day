@@ -1,13 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, createContext, useContext } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar, StyleSheet, Text, View, TouchableOpacity, Alert, SafeAreaView, ScrollView, TextInput, KeyboardAvoidingView, Platform, Modal } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
+
+const ReflectionContext = createContext();
 
 const CATEGORIES = [
   { id: 'physical', label: 'Physical', color: '#EF4444', icon: '💪', desc: 'Body & Health' },
@@ -59,9 +62,64 @@ const QUEST_LIBRARY = {
 
 const FRAMEWORK = {
   phases: {
-    morning: { title: 'Morning Reflection', subtitle: 'Describe your future 5 years from now', prompts: ['Describe an average Tuesday 5 years from now if nothing changes', 'Describe the Tuesday you actually want'] },
-    day: { title: 'Through the Day', subtitle: 'Random reflective questions', prompts: ['What am I avoiding right now?', 'What decision am I putting off?', 'What am I pretending not to see?', 'What do I truly want?'] },
-    night: { title: 'Evening Summary', subtitle: 'Two lines to close the day', prompts: ["The life I refuse to live", "The life I'm building"] }
+    morning: {
+      title: 'Morning Reflection',
+      subtitle: 'Define your trajectory',
+      prompts: [
+        {
+          q: 'Describe an average Tuesday 5 years from now if nothing changes',
+          example: 'I wake up tired, check phone immediately, rush to job I don\'t like, eat poorly, scroll till midnight, feel stuck.',
+          hint: 'Be brutally honest. Where does the current path lead?'
+        },
+        {
+          q: 'Describe the Tuesday you actually want',
+          example: 'I wake at 6am refreshed, move my body, deep work on meaningful project, nourishing meals, time with people I love, creative evening, proud of my day.',
+          hint: 'Dream specifically. What does aligned look like?'
+        }
+      ]
+    },
+    day: {
+      title: 'Through the Day',
+      subtitle: 'Stay aware',
+      prompts: [
+        {
+          q: 'What am I avoiding right now?',
+          example: 'That difficult conversation. The project I\'m scared to start. The habit I know I need.',
+          hint: 'Name the resistance. It loses power when seen.'
+        },
+        {
+          q: 'What decision am I putting off?',
+          example: 'Quitting the toxic job. Setting the boundary. Investing in the course.',
+          hint: 'Indecision is a decision. What\'s the cost of waiting?'
+        },
+        {
+          q: 'What am I pretending not to see?',
+          example: 'My health declining. The relationship drifting. The skill gap widening.',
+          hint: 'Truth hurts once. Avoidance hurts forever.'
+        },
+        {
+          q: 'What do I truly want?',
+          example: 'Not the title. The autonomy. Not the money. The freedom. Not the praise. The mastery.',
+          hint: 'Strip away shoulds. What remains?'
+        }
+      ]
+    },
+    night: {
+      title: 'Evening Summary',
+      subtitle: 'Close the loop',
+      prompts: [
+        {
+          q: 'The life I refuse to live',
+          example: 'One of quiet desperation. Of settling. Of letting fear write my story. Of dying with my music still in me.',
+          hint: 'Draw your line in the sand.'
+        },
+        {
+          q: 'The life I\'m building',
+          example: 'One of intention. Where I choose my hard. Where I show up for myself. Where my actions match my values.',
+          hint: 'Name the path you\'re walking.'
+        }
+      ]
+    }
   }
 };
 
@@ -96,28 +154,116 @@ const OnboardingScreen = ({ navigation }) => {
 };
 
 const MainScreen = ({ navigation }) => {
+  const { responses, setResponses } = useContext(ReflectionContext);
   const [phase, setPhase] = useState('morning');
-  const [responses, setResponses] = useState({});
   const [idx, setIdx] = useState(0);
   const [text, setText] = useState('');
+  const [showExample, setShowExample] = useState(false);
   const data = FRAMEWORK.phases[phase];
+  const prompt = data.prompts[idx];
+  const progress = ((idx + 1) / data.prompts.length) * 100;
+  const overallProgress = (['morning','day','night'].indexOf(phase) * 100 / 3) + (progress / 3);
+
   const submit = () => {
     if (!text.trim()) return;
-    setResponses(p => ({ ...p, [phase]: [...(p[phase] || []), { text: text.trim(), prompt: data.prompts[idx] }] }));
-    if (idx < data.prompts.length - 1) { setIdx(idx + 1); setText(''); }
-    else { const phases = ['morning','day','night']; const ni = phases.indexOf(phase)+1; if (ni < phases.length) { setPhase(phases[ni]); setIdx(0); setText(''); } else { navigation.navigate('Journal', { responses }); } }
+    setResponses(p => ({ ...p, [phase]: [...(p[phase] || []), { text: text.trim(), prompt: prompt.q }] }));
+    if (idx < data.prompts.length - 1) { setIdx(idx + 1); setText(''); setShowExample(false); }
+    else {
+      const phases = ['morning','day','night'];
+      const ni = phases.indexOf(phase)+1;
+      if (ni < phases.length) { setPhase(phases[ni]); setIdx(0); setText(''); setShowExample(false); }
+    }
   };
+
+  const phaseColors = { morning: '#F59E0B', day: '#3B82F6', night: '#8B5CF6' };
+  const phaseColor = phaseColors[phase];
+
   return (
     <SafeAreaView style={s.screen}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={s.scroll}>
-        <Text style={s.title}>{data.title}</Text>
-        <Text style={s.sub}>{data.subtitle}</Text>
-        <View style={s.box}><Text style={s.prompt}>{data.prompts[idx]}</Text></View>
+        {/* Phase Header with Progress */}
+        <View style={s.phaseHeader}>
+          <View style={[s.phaseBadge, {backgroundColor: phaseColor}]}>
+            <Text style={s.phaseIcon}>{phase === 'morning' ? '🌅' : phase === 'day' ? '☀️' : '🌙'}</Text>
+          </View>
+          <View style={s.phaseInfo}>
+            <Text style={s.phaseLabel}>Phase {['morning','day','night'].indexOf(phase)+1} of 3</Text>
+            <Text style={s.phaseTitle}>{data.title}</Text>
+            <Text style={s.phaseSub}>{data.subtitle}</Text>
+          </View>
+        </View>
+
+        {/* Progress Bars */}
+        <View style={s.progressWrap}>
+          <View style={s.progressBar}>
+            <View style={[s.progressFill, {width: `${progress}%`, backgroundColor: phaseColor}]} />
+          </View>
+          <View style={[s.progressBar, {marginTop: 6}]}>
+            <View style={[s.progressFill, {width: `${overallProgress}%`, backgroundColor: '#48C6EF'}]} />
+          </View>
+          <View style={s.progressLabels}>
+            <Text style={s.progressLabel}>{Math.round(progress)}% Phase</Text>
+            <Text style={s.progressLabel}>{Math.round(overallProgress)}% Total</Text>
+          </View>
+        </View>
+
+        {/* Prompt Card */}
+        <View style={[s.promptCard, {borderLeftColor: phaseColor}]}>
+          <Text style={[s.promptNumber, {color: phaseColor}]}>Prompt {idx + 1} of {data.prompts.length}</Text>
+          <Text style={s.promptQuestion}>{prompt.q}</Text>
+
+          {showExample && (
+            <View style={s.exampleWrap}>
+              <Text style={s.exampleLabel}>Example</Text>
+              <Text style={s.exampleText}>{prompt.example}</Text>
+            </View>
+          )}
+
+          <View style={s.hintWrap}>
+            <Text style={s.hintText}>💡 {prompt.hint}</Text>
+            <TouchableOpacity style={s.exampleBtn} onPress={() => setShowExample(!showExample)}>
+              <Text style={s.exampleBtnText}>{showExample ? 'Hide example' : 'Show example'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Input */}
         <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={s.inputWrap}>
-          <TextInput style={s.input} placeholder="Your answer…" placeholderTextColor="#888" value={text} onChangeText={setText} multiline onSubmitEditing={submit} />
+          <TextInput
+            style={s.input}
+            placeholder="Write your answer…"
+            placeholderTextColor="#555"
+            value={text}
+            onChangeText={setText}
+            multiline
+            onSubmitEditing={submit}
+            autoFocus
+          />
         </KeyboardAvoidingView>
-        <TouchableOpacity style={s.submit} onPress={submit}><Text style={s.submitText}>{idx < data.prompts.length-1 ? 'Next →' : 'Submit'}</Text></TouchableOpacity>
+
+        {/* Action Buttons */}
+        <View style={s.actionRow}>
+          {idx > 0 && (
+            <TouchableOpacity style={s.backBtn} onPress={() => { setIdx(idx - 1); setText(responses[phase]?.[idx-1]?.text || ''); setShowExample(false); }}>
+              <Text style={s.backBtnText}>← Back</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={[s.submitBtn, {backgroundColor: phaseColor}]} onPress={submit} disabled={!text.trim()}>
+            <Text style={s.submitBtnText}>{idx < data.prompts.length - 1 ? 'Next →' : 'Complete Reflection'}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Phase Navigation */}
+        <View style={s.phaseNav}>
+          {['morning','day','night'].map((p, i) => (
+            <TouchableOpacity key={p} style={[s.phaseDot, phase === p && s.phaseDotActive, i < ['morning','day','night'].indexOf(phase) && s.phaseDotDone]} onPress={() => {
+              if (i <= ['morning','day','night'].indexOf(phase)) { setPhase(p); setIdx(0); setText(''); }
+            }}>
+              <Text style={[s.phaseDotLabel, phase === p && s.phaseDotLabelActive]}>{p === 'morning' ? '🌅' : p === 'day' ? '☀️' : '🌙'}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -312,24 +458,38 @@ const SettingsScreen = () => {
   );
 };
 
-const MainTabs = () => (
-  <Tab.Navigator
-    screenOptions={({ route }) => ({
-      headerShown: false,
-      tabBarStyle: { backgroundColor: '#161B22', borderTopColor: '#30363D', height: 70 },
-      tabBarActiveTintColor: '#48C6EF',
-      tabBarInactiveTintColor: '#8B949E',
-      tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
-      tabBarIconStyle: { marginBottom: 2 },
-    })}
-  >
-    <Tab.Screen name="Reflect" component={MainScreen} options={{ tabBarLabel: 'Reflect', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🪞</Text> }} />
-    <Tab.Screen name="Quests" component={QuestScreen} options={{ tabBarLabel: 'Quests', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🗡️</Text> }} />
-    <Tab.Screen name="Habits" component={HabitScreen} options={{ tabBarLabel: 'Habits', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🔥</Text> }} />
-    <Tab.Screen name="Journal" component={JournalScreen} options={{ tabBarLabel: 'Journal', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>📓</Text> }} />
-    <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarLabel: 'Settings', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>⚙️</Text> }} />
-  </Tab.Navigator>
-);
+const MainTabs = () => {
+  const [responses, setResponses] = useState({});
+
+  useEffect(() => {
+    AsyncStorage.getItem('reflections').then(v => v && setResponses(JSON.parse(v)));
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.setItem('reflections', JSON.stringify(responses));
+  }, [responses]);
+
+  return (
+    <ReflectionContext.Provider value={{ responses, setResponses }}>
+      <Tab.Navigator
+        screenOptions={({ route }) => ({
+          headerShown: false,
+          tabBarStyle: { backgroundColor: '#161B22', borderTopColor: '#30363D', height: 70 },
+          tabBarActiveTintColor: '#48C6EF',
+          tabBarInactiveTintColor: '#8B949E',
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
+          tabBarIconStyle: { marginBottom: 2 },
+        })}
+      >
+        <Tab.Screen name="Reflect" component={MainScreen} options={{ tabBarLabel: 'Reflect', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🪞</Text> }} />
+        <Tab.Screen name="Quests" component={QuestScreen} options={{ tabBarLabel: 'Quests', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🗡️</Text> }} />
+        <Tab.Screen name="Habits" component={HabitScreen} options={{ tabBarLabel: 'Habits', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🔥</Text> }} />
+        <Tab.Screen name="Journal" component={JournalScreen} options={{ tabBarLabel: 'Journal', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>📓</Text> }} />
+        <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarLabel: 'Settings', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>⚙️</Text> }} />
+      </Tab.Navigator>
+    </ReflectionContext.Provider>
+  );
+};
 
 export default function App() {
   return (
@@ -346,22 +506,58 @@ const s = StyleSheet.create({
   screen:{flex:1,backgroundColor:'#0B0E14'},
   scroll:{flexGrow:1,padding:20,paddingBottom:40},
   title:{fontSize:26,fontWeight:'800',color:'#E6EDF3',marginBottom:8,textAlign:'center'},
-  sub:{fontSize:14,color:'#8B949E',marginBottom:20,textAlign:'center',lineHeight:20},
   body:{fontSize:14,color:'#8B949E',marginBottom:20,textAlign:'center',lineHeight:22},
   btn:{backgroundColor:'#48C6EF',paddingVertical:14,paddingHorizontal:32,borderRadius:12,alignItems:'center',marginTop:8},
   btnText:{color:'#0B0E14',fontSize:17,fontWeight:'700'},
 
-  headerRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:16},
-  xpTotal:{color:'#48C6EF',fontSize:20,fontWeight:'800'},
+  // Phase header
+  phaseHeader:{flexDirection:'row',alignItems:'center',gap:12,marginBottom:16},
+  phaseBadge:{width:48,height:48,borderRadius:14,alignItems:'center',justifyContent:'center'},
+  phaseIcon:{fontSize:22},
+  phaseInfo:{flex:1},
+  phaseLabel:{fontSize:11,fontWeight:'600',color:'#8B949E',textTransform:'uppercase',letterSpacing:1},
+  phaseTitle:{fontSize:20,fontWeight:'800',color:'#E6EDF3',marginTop:2},
+  phaseSub:{fontSize:13,color:'#8B949E',marginTop:2},
 
-  box:{backgroundColor:'#161B22',borderRadius:16,padding:20,marginBottom:20,borderWidth:1,borderColor:'#30363D'},
-  prompt:{fontSize:16,color:'#E6EDF3',lineHeight:24},
+  // Progress
+  progressWrap:{marginBottom:20},
+  progressBar:{height:6,borderRadius:3,backgroundColor:'#1F2937',overflow:'hidden'},
+  progressFill:{height:'100%',borderRadius:3,transition:'width 0.3s'},
+  progressLabels:{flexDirection:'row',justifyContent:'space-between',marginTop:8},
+  progressLabel:{fontSize:11,color:'#8B949E',fontWeight:'600'},
+
+  // Prompt Card
+  promptCard:{backgroundColor:'#161B22',borderRadius:16,padding:20,marginBottom:20,borderWidth:1,borderColor:'#30363D',borderLeftWidth:4},
+  promptNumber:{fontSize:12,fontWeight:'700',textTransform:'uppercase',letterSpacing:1,marginBottom:8},
+  promptQuestion:{fontSize:17,color:'#E6EDF3',lineHeight:26,fontWeight:'500',marginBottom:16},
+  exampleWrap:{backgroundColor:'#0B0E14',borderRadius:10,padding:14,marginBottom:16,borderWidth:1,borderColor:'#30363D'},
+  exampleLabel:{fontSize:11,fontWeight:'700',color:'#48C6EF',textTransform:'uppercase',letterSpacing:1,marginBottom:6},
+  exampleText:{fontSize:14,color:'#8B949E',lineHeight:22,fontStyle:'italic'},
+  hintWrap:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  hintText:{fontSize:13,color:'#8B949E',fontStyle:'italic'},
+  exampleBtn:{backgroundColor:'#30363D',paddingHorizontal:12,paddingVertical:6,borderRadius:8},
+  exampleBtnText:{color:'#48C6EF',fontSize:12,fontWeight:'600'},
+
+  // Input
   inputWrap:{borderWidth:1,borderColor:'#30363D',borderRadius:12,padding:14,marginBottom:20,backgroundColor:'#161B22'},
-  input:{fontSize:16,color:'#E6EDF3',backgroundColor:'transparent',minHeight:100,textAlignVertical:'top'},
+  input:{fontSize:16,color:'#E6EDF3',backgroundColor:'transparent',minHeight:120,textAlignVertical:'top'},
 
-  submit:{backgroundColor:'#2EA043',paddingVertical:14,borderRadius:12,alignItems:'center'},
-  submitText:{color:'#fff',fontSize:16,fontWeight:'600'},
+  // Actions
+  actionRow:{flexDirection:'row',justifyContent:'space-between',gap:12,marginBottom:24},
+  backBtn:{flex:1,backgroundColor:'#1F2937',paddingVertical:14,borderRadius:12,alignItems:'center'},
+  backBtnText:{color:'#8B949E',fontSize:16,fontWeight:'600'},
+  submitBtn:{flex:1,paddingVertical:14,borderRadius:12,alignItems:'center'},
+  submitBtnText:{color:'#0B0E14',fontSize:16,fontWeight:'700'},
 
+  // Phase nav dots
+  phaseNav:{flexDirection:'row',justifyContent:'center',gap:12,paddingTop:8},
+  phaseDot:{alignItems:'center',gap:4},
+  phaseDotActive:{transform:[{scale:1.1}]},
+  phaseDotDone:{opacity:0.7},
+  phaseDotLabel:{fontSize:22},
+  phaseDotLabelActive:{color:'#fff'},
+
+  // Journal
   entry:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
   eh:{fontSize:12,fontWeight:'600',color:'#48C6EF',textTransform:'capitalize',marginBottom:4},
   ep:{fontSize:13,color:'#8B949E',marginBottom:6,fontStyle:'italic'},
@@ -419,6 +615,82 @@ const s = StyleSheet.create({
   modalConfirmText:{color:'#0B0E14',fontWeight:'700'},
 
   // Settings
+  setCard:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
+  setLabel:{fontSize:14,color:'#8B949E',marginBottom:4},
+  setBtn:{backgroundColor:'#30363D',borderRadius:8,paddingVertical:10,paddingHorizontal:16,alignItems:'center'},
+  setBtnT:{color:'#48C6EF',fontWeight:'600'},
+  danger:{marginTop:24,alignItems:'center'},
+  dangerT:{color:'#F85149',fontSize:15,fontWeight:'600'},
+
+  // Shared
+  headerRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:16},
+  xpTotal:{color:'#48C6EF',fontSize:20,fontWeight:'800'},
+  sub:{fontSize:14,color:'#8B949E',marginBottom:20,textAlign:'center',lineHeight:20},
+  xpLabel:{color:'#8B949E',fontSize:12,textTransform:'uppercase',letterSpacing:1},
+  xpVal:{color:'#48C6EF',fontSize:32,fontWeight:'800',marginVertical:4},
+  xpSub:{color:'#E6EDF3',fontSize:14,fontWeight:'600'},
+  sectionTitle:{fontSize:16,fontWeight:'700',color:'#E6EDF3'},
+  addBtnSmall:{backgroundColor:'#30363D',paddingHorizontal:12,paddingVertical:6,borderRadius:8},
+  addBtnSmallText:{color:'#48C6EF',fontSize:12,fontWeight:'600'},
+  qCard:{backgroundColor:'#161B22',padding:16,borderRadius:12,marginBottom:12,flexDirection:'row',alignItems:'flex-start',borderWidth:1,borderColor:'#30363D'},
+  qDone:{opacity:0.5,borderColor:'#238636'},
+  qHeader:{flexDirection:'row',justifyContent:'space-between',marginBottom:6},
+  qType:{fontSize:11,fontWeight:'600',textTransform:'uppercase'},
+  qXP:{fontSize:12,fontWeight:'700',color:'#48C6EF'},
+  qTitle:{color:'#E6EDF3',fontSize:15,fontWeight:'600',marginBottom:4},
+  qDoneT:{textDecorationLine:'line-through',color:'#8B949E'},
+  qDesc:{fontSize:13,color:'#8B949E'},
+  chk:{width:26,height:26,borderRadius:8,borderWidth:2,borderColor:'#8B949E',justifyContent:'center',alignItems:'center',marginLeft:12,marginTop:2},
+  chkOn:{backgroundColor:'#238636',borderColor:'#238636'},
+  hCard:{backgroundColor:'#161B22',padding:16,borderRadius:12,marginBottom:10,flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#30363D'},
+  hHeader:{flexDirection:'row',justifyContent:'space-between',marginBottom:4},
+  hName:{fontSize:16,fontWeight:'600'},
+  hCat:{fontSize:12,fontWeight:'600'},
+  hStreak:{fontSize:13,color:'#8B949E'},
+  modalOverlay:{flex:1,backgroundColor:'rgba(0,0,0,0.7)',justifyContent:'center',padding:20},
+  modal:{backgroundColor:'#161B22',borderRadius:16,padding:20,width:'100%',maxHeight:'80%',borderWidth:1,borderColor:'#30363D'},
+  modalTitle:{fontSize:20,fontWeight:'700',color:'#E6EDF3',marginBottom:16,textAlign:'center'},
+  modalInput:{backgroundColor:'#0B0E14',borderRadius:8,padding:14,color:'#E6EDF3',borderWidth:1,borderColor:'#30363D',marginBottom:12,fontSize:16},
+  modalRow:{flexDirection:'row',gap:12,marginBottom:16},
+  modalLabel:{fontSize:14,color:'#8B949E',marginBottom:6},
+  modalXP:{flex:1,backgroundColor:'#0B0E14',borderRadius:8,padding:14,color:'#E6EDF3',borderWidth:1,borderColor:'#30363D',fontSize:16,keyboardType:'numeric'},
+  modalBtns:{flexDirection:'row',gap:12,marginTop:8},
+  modalCancel:{flex:1,backgroundColor:'#30363D',paddingVertical:12,borderRadius:8,alignItems:'center'},
+  modalCancelText:{color:'#8B949E',fontWeight:'600'},
+  modalConfirm:{flex:1,paddingVertical:12,borderRadius:8,alignItems:'center'},
+  modalConfirmText:{color:'#0B0E14',fontWeight:'700'},
+  setCard:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
+  setLabel:{fontSize:14,color:'#8B949E',marginBottom:4},
+  setBtn:{backgroundColor:'#30363D',borderRadius:8,paddingVertical:10,paddingHorizontal:16,alignItems:'center'},
+  setBtnT:{color:'#48C6EF',fontWeight:'600'},
+  danger:{marginTop:24,alignItems:'center'},
+  dangerT:{color:'#F85149',fontSize:15,fontWeight:'600'},
+  catTabs:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:16},
+  catTab:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:14,paddingVertical:8,borderRadius:20,borderWidth:1,borderColor:'#30363D',backgroundColor:'#161B22'},
+  catTabActive:{backgroundColor:'#1F2937',borderColor:'transparent'},
+  catIcon:{fontSize:16},
+  catLabel:{fontSize:13,fontWeight:'600',color:'#8B949E'},
+  catLabelActive:{color:'#fff'},
+  xpCard:{backgroundColor:'#161B22',padding:20,borderRadius:16,alignItems:'center',marginBottom:20,borderWidth:1,borderColor:'#30363D'},
+  xpLabel:{color:'#8B949E',fontSize:12,textTransform:'uppercase',letterSpacing:1},
+  xpVal:{color:'#48C6EF',fontSize:32,fontWeight:'800',marginVertical:4},
+  xpSub:{color:'#E6EDF3',fontSize:14,fontWeight:'600'},
+  sectionHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:12,marginTop:8},
+  sectionTitle:{fontSize:16,fontWeight:'700',color:'#E6EDF3'},
+  addBtnSmall:{backgroundColor:'#30363D',paddingHorizontal:12,paddingVertical:6,borderRadius:8},
+  addBtnSmallText:{color:'#48C6EF',fontSize:12,fontWeight:'600'},
+  modalOverlay:{flex:1,backgroundColor:'rgba(0,0,0,0.7)',justifyContent:'center',padding:20},
+  modal:{backgroundColor:'#161B22',borderRadius:16,padding:20,width:'100%',maxHeight:'80%',borderWidth:1,borderColor:'#30363D'},
+  modalTitle:{fontSize:20,fontWeight:'700',color:'#E6EDF3',marginBottom:16,textAlign:'center'},
+  modalInput:{backgroundColor:'#0B0E14',borderRadius:8,padding:14,color:'#E6EDF3',borderWidth:1,borderColor:'#30363D',marginBottom:12,fontSize:16},
+  modalRow:{flexDirection:'row',gap:12,marginBottom:16},
+  modalLabel:{fontSize:14,color:'#8B949E',marginBottom:6},
+  modalXP:{flex:1,backgroundColor:'#0B0E14',borderRadius:8,padding:14,color:'#E6EDF3',borderWidth:1,borderColor:'#30363D',fontSize:16,keyboardType:'numeric'},
+  modalBtns:{flexDirection:'row',gap:12,marginTop:8},
+  modalCancel:{flex:1,backgroundColor:'#30363D',paddingVertical:12,borderRadius:8,alignItems:'center'},
+  modalCancelText:{color:'#8B949E',fontWeight:'600'},
+  modalConfirm:{flex:1,paddingVertical:12,borderRadius:8,alignItems:'center'},
+  modalConfirmText:{color:'#0B0E14',fontWeight:'700'},
   setCard:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
   setLabel:{fontSize:14,color:'#8B949E',marginBottom:4},
   setBtn:{backgroundColor:'#30363D',borderRadius:8,paddingVertical:10,paddingHorizontal:16,alignItems:'center'},
