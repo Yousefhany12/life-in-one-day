@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, createContext, useContext } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, createContext, useContext } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -7,10 +7,18 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: false, shouldSetBadge: false }),
+  handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: true }),
 });
 
 const ReflectionContext = createContext();
+const QuestContext = createContext();
+const HabitContext = createContext();
+
+const NOTIFICATION_TIMES = {
+  morning: { hour: 7, minute: 0 },
+  day: [ { hour: 10, minute: 0 }, { hour: 14, minute: 0 }, { hour: 18, minute: 0 } ],
+  night: { hour: 21, minute: 0 },
+};
 
 const CATEGORIES = [
   { id: 'physical', label: 'Physical', color: '#EF4444', icon: '💪', desc: 'Body & Health' },
@@ -164,6 +172,37 @@ const MainScreen = ({ navigation }) => {
   const progress = ((idx + 1) / data.prompts.length) * 100;
   const overallProgress = (['morning','day','night'].indexOf(phase) * 100 / 3) + (progress / 3);
 
+  const scheduleNotifications = useCallback(async () => {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+
+    // Morning notification
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "🌅 Morning Reflection", body: "Define your trajectory for today", sound: true },
+      trigger: { hour: 7, minute: 0, repeats: true }
+    });
+
+    // Day notifications (3x)
+    NOTIFICATION_TIMES.day.forEach(async (t, i) => {
+      const prompts = FRAMEWORK.phases.day.prompts;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: `☀️ Check-in ${i+1}`, body: prompts[i]?.q || "What am I avoiding right now?", sound: true },
+        trigger: { hour: t.hour, minute: t.minute, repeats: true }
+      });
+    });
+
+    // Night notification
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "🌙 Evening Summary", body: "Close the loop on your day", sound: true },
+      trigger: { hour: 21, minute: 0, repeats: true }
+    });
+  }, []);
+
+  useEffect(() => {
+    scheduleNotifications();
+  }, [scheduleNotifications]);
+
   const submit = () => {
     if (!text.trim()) return;
     setResponses(p => ({ ...p, [phase]: [...(p[phase] || []), { text: text.trim(), prompt: prompt.q }] }));
@@ -172,6 +211,7 @@ const MainScreen = ({ navigation }) => {
       const phases = ['morning','day','night'];
       const ni = phases.indexOf(phase)+1;
       if (ni < phases.length) { setPhase(phases[ni]); setIdx(0); setText(''); setShowExample(false); }
+      else { navigation.navigate('Journal'); }
     }
   };
 
@@ -269,8 +309,8 @@ const MainScreen = ({ navigation }) => {
   );
 };
 
-const JournalScreen = ({ route }) => {
-  const { responses } = route.params || {};
+const JournalScreen = () => {
+  const { responses } = useContext(ReflectionContext);
   const entries = useMemo(() => Object.entries(responses || {}).flatMap(([phase, arr]) => (arr||[]).map((e,i)=>({key:phase+'-'+i, phase, ...e}))), [responses]);
   return (
     <SafeAreaView style={s.screen}>
@@ -287,16 +327,23 @@ const QuestScreen = ({ navigation }) => {
   const [selectedCategory, setSelectedCategory] = useState('physical');
   const [showCreate, setShowCreate] = useState(false);
   const [newQuest, setNewQuest] = useState({ title: '', desc: '', xp: 25 });
-  const [customQuests, setCustomQuests] = useState({ physical: [], mental: [], social: [], creative: [], career: [] });
-  const [completedQuests, setCompletedQuests] = useState({});
+  const { customQuests, setCustomQuests, completedQuests, setCompletedQuests } = useContext(QuestContext);
 
   const library = QUEST_LIBRARY[selectedCategory];
   const customs = customQuests[selectedCategory] || [];
   const allQuests = [...library, ...customs];
-  const totalXP = Object.values(completedQuests).flat().reduce((a, q) => a + q.xp, 0);
+  const totalXP = Object.values(completedQuests).flat().reduce((a, q) => a + (q.xp || 0), 0);
 
-  const toggle = (id) => setCompletedQuests(c => ({ ...c, [id]: !c[id] }));
-  const isDone = (id) => completedQuests[id] === true;
+  const toggle = (quest) => {
+    const id = quest.id;
+    const isCompleted = completedQuests[id] === true;
+    if (isCompleted) {
+      setCompletedQuests(c => { const n = {...c}; delete n[id]; return n; });
+    } else {
+      setCompletedQuests(c => ({ ...c, [id]: { ...quest, completedAt: Date.now() } }));
+    }
+  };
+  const isDone = (id) => completedQuests[id] !== undefined;
 
   const addCustom = () => {
     if (!newQuest.title.trim()) return;
@@ -374,18 +421,13 @@ const QuestScreen = ({ navigation }) => {
 };
 
 const HabitScreen = () => {
-  const [habits, setH] = useState([
-    {id:'1',n:'Morning Deep Work',cat:'career',s:3,d:false},
-    {id:'2',n:'Reflection Journaling',cat:'mental',s:1,d:false},
-    {id:'3',n:'No Social Media Before Noon',cat:'mental',s:5,d:true},
-    {id:'4',n:'Evening Review',cat:'mental',s:2,d:false},
-  ]);
+  const { habits, setHabits } = useContext(HabitContext);
   const [showCreate, setShowCreate] = useState(false);
   const [nh, setNh] = useState({title: '', cat: 'mental'});
 
   const add = () => {
     if (!nh.title.trim()) return;
-    setH(h => [...h, {id:Date.now().toString(), n:nh.title.trim(), cat:nh.cat, s:0, d:false}]);
+    setHabits(h => [...h, {id:Date.now().toString(), n:nh.title.trim(), cat:nh.cat, s:0, d:false}]);
     setNh({title:'', cat:'mental'});
     setShowCreate(false);
   };
@@ -404,7 +446,7 @@ const HabitScreen = () => {
           const color = catColors[h.cat] || '#8B949E';
           const cat = CATEGORIES.find(c => c.id === h.cat);
           return (
-            <TouchableOpacity key={h.id} style={s.hCard} onPress={() => setH(hs => hs.map(x => x.id===h.id ? {...x, d:!x.d, s:!x.d ? x.s+1 : Math.max(0,x.s-1)} : x))}>
+            <TouchableOpacity key={h.id} style={s.hCard} onPress={() => setHabits(hs => hs.map(x => x.id===h.id ? {...x, d:!x.d, s:!x.d ? x.s+1 : Math.max(0,x.s-1)} : x))}>
               <View style={{flex:1}}>
                 <View style={s.hHeader}>
                   <Text style={[s.hName, {color}]}>{h.n}</Text>
@@ -444,13 +486,35 @@ const HabitScreen = () => {
 };
 
 const SettingsScreen = () => {
+  const { setResponses } = useContext(ReflectionContext);
+  const { setCustomQuests, setCompletedQuests } = useContext(QuestContext);
+  const { setHabits } = useContext(HabitContext);
+
+  const resetAll = () => {
+    Alert.alert('Reset All Data?', 'This will clear reflections, quests, and habits.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Reset', style: 'destructive', onPress: async () => {
+        setResponses({});
+        setCustomQuests({ physical: [], mental: [], social: [], creative: [], career: [] });
+        setCompletedQuests({});
+        setHabits([
+          {id:'1',n:'Morning Deep Work',cat:'career',s:3,d:false},
+          {id:'2',n:'Reflection Journaling',cat:'mental',s:1,d:false},
+          {id:'3',n:'No Social Media Before Noon',cat:'mental',s:5,d:true},
+          {id:'4',n:'Evening Review',cat:'mental',s:2,d:false},
+        ]);
+        await AsyncStorage.multiRemove(['reflections', 'customQuests', 'completedQuests', 'habits']);
+      }}
+    ]);
+  };
+
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView contentContainerStyle={s.scroll}>
         <Text style={s.title}>Settings</Text>
         <View style={s.setCard}><Text style={s.setLabel}>Notifications</Text>
           <TouchableOpacity style={s.setBtn} onPress={()=>Notifications.requestPermissionsAsync()}><Text style={s.setBtnT}>Request Permission</Text></TouchableOpacity></View>
-        <TouchableOpacity style={s.danger} onPress={()=>Alert.alert('Reset','Cleared')}>
+        <TouchableOpacity style={s.danger} onPress={resetAll}>
           <Text style={s.dangerT}>Reset All Data</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -460,33 +524,56 @@ const SettingsScreen = () => {
 
 const MainTabs = () => {
   const [responses, setResponses] = useState({});
+  const [customQuests, setCustomQuests] = useState({ physical: [], mental: [], social: [], creative: [], career: [] });
+  const [completedQuests, setCompletedQuests] = useState({});
+  const [habits, setHabits] = useState([
+    {id:'1',n:'Morning Deep Work',cat:'career',s:3,d:false},
+    {id:'2',n:'Reflection Journaling',cat:'mental',s:1,d:false},
+    {id:'3',n:'No Social Media Before Noon',cat:'mental',s:5,d:true},
+    {id:'4',n:'Evening Review',cat:'mental',s:2,d:false},
+  ]);
 
   useEffect(() => {
-    AsyncStorage.getItem('reflections').then(v => v && setResponses(JSON.parse(v)));
+    Promise.all([
+      AsyncStorage.getItem('reflections'),
+      AsyncStorage.getItem('customQuests'),
+      AsyncStorage.getItem('completedQuests'),
+      AsyncStorage.getItem('habits'),
+    ]).then(([r, cq, cq2, h]) => {
+      if (r) setResponses(JSON.parse(r));
+      if (cq) setCustomQuests(JSON.parse(cq));
+      if (cq2) setCompletedQuests(JSON.parse(cq2));
+      if (h) setHabits(JSON.parse(h));
+    });
   }, []);
 
-  useEffect(() => {
-    AsyncStorage.setItem('reflections', JSON.stringify(responses));
-  }, [responses]);
+  useEffect(() => { AsyncStorage.setItem('reflections', JSON.stringify(responses)); }, [responses]);
+  useEffect(() => { AsyncStorage.setItem('customQuests', JSON.stringify(customQuests)); }, [customQuests]);
+  useEffect(() => { AsyncStorage.setItem('completedQuests', JSON.stringify(completedQuests)); }, [completedQuests]);
+  useEffect(() => { AsyncStorage.setItem('habits', JSON.stringify(habits)); }, [habits]);
 
   return (
     <ReflectionContext.Provider value={{ responses, setResponses }}>
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          headerShown: false,
-          tabBarStyle: { backgroundColor: '#161B22', borderTopColor: '#30363D', height: 70 },
-          tabBarActiveTintColor: '#48C6EF',
-          tabBarInactiveTintColor: '#8B949E',
-          tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
-          tabBarIconStyle: { marginBottom: 2 },
-        })}
-      >
-        <Tab.Screen name="Reflect" component={MainScreen} options={{ tabBarLabel: 'Reflect', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🪞</Text> }} />
-        <Tab.Screen name="Quests" component={QuestScreen} options={{ tabBarLabel: 'Quests', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🗡️</Text> }} />
-        <Tab.Screen name="Habits" component={HabitScreen} options={{ tabBarLabel: 'Habits', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🔥</Text> }} />
-        <Tab.Screen name="Journal" component={JournalScreen} options={{ tabBarLabel: 'Journal', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>📓</Text> }} />
-        <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarLabel: 'Settings', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>⚙️</Text> }} />
-      </Tab.Navigator>
+      <QuestContext.Provider value={{ customQuests, setCustomQuests, completedQuests, setCompletedQuests }}>
+        <HabitContext.Provider value={{ habits, setHabits }}>
+          <Tab.Navigator
+            screenOptions={({ route }) => ({
+              headerShown: false,
+              tabBarStyle: { backgroundColor: '#161B22', borderTopColor: '#30363D', height: 70 },
+              tabBarActiveTintColor: '#48C6EF',
+              tabBarInactiveTintColor: '#8B949E',
+              tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
+              tabBarIconStyle: { marginBottom: 2 },
+            })}
+          >
+            <Tab.Screen name="Reflect" component={MainScreen} options={{ tabBarLabel: 'Reflect', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🪞</Text> }} />
+            <Tab.Screen name="Quests" component={QuestScreen} options={{ tabBarLabel: 'Quests', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🗡️</Text> }} />
+            <Tab.Screen name="Habits" component={HabitScreen} options={{ tabBarLabel: 'Habits', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>🔥</Text> }} />
+            <Tab.Screen name="Journal" component={JournalScreen} options={{ tabBarLabel: 'Journal', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>📓</Text> }} />
+            <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarLabel: 'Settings', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>⚙️</Text> }} />
+          </Tab.Navigator>
+        </HabitContext.Provider>
+      </QuestContext.Provider>
     </ReflectionContext.Provider>
   );
 };
