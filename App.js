@@ -30,41 +30,41 @@ const CATEGORIES = [
 
 const QUEST_LIBRARY = {
   physical: [
-    { title: 'Morning Mobility Routine', xp: 30, desc: '10 min stretching/yoga' },
-    { title: 'Cold Shower', xp: 25, desc: '30 seconds cold exposure' },
-    { title: 'Walk 10,000 Steps', xp: 40, desc: 'Daily movement goal' },
-    { title: 'Strength Training', xp: 50, desc: '30 min resistance workout' },
-    { title: 'Hydration Challenge', xp: 20, desc: '3L water today' },
-    { title: 'Evening Walk', xp: 30, desc: '20 min sunset walk' },
+    { id: 'lib-phys-1', title: 'Morning Mobility Routine', xp: 30, desc: '10 min stretching/yoga' },
+    { id: 'lib-phys-2', title: 'Cold Shower', xp: 25, desc: '30 seconds cold exposure' },
+    { id: 'lib-phys-3', title: 'Walk 10,000 Steps', xp: 40, desc: 'Daily movement goal' },
+    { id: 'lib-phys-4', title: 'Strength Training', xp: 50, desc: '30 min resistance workout' },
+    { id: 'lib-phys-5', title: 'Hydration Challenge', xp: 20, desc: '3L water today' },
+    { id: 'lib-phys-6', title: 'Evening Walk', xp: 30, desc: '20 min sunset walk' },
   ],
   mental: [
-    { title: 'Deep Work Block', xp: 50, desc: '90 min focused work' },
-    { title: 'Meditation', xp: 30, desc: '10 min mindfulness' },
-    { title: 'Read 20 Pages', xp: 35, desc: 'Book learning time' },
-    { title: 'Brain Dump Journal', xp: 25, desc: 'Clear mental clutter' },
-    { title: 'Learn New Concept', xp: 40, desc: '30 min skill study' },
-    { title: 'Digital Sunset', xp: 30, desc: 'No screens 1hr before bed' },
+    { id: 'lib-mental-1', title: 'Deep Work Block', xp: 50, desc: '90 min focused work' },
+    { id: 'lib-mental-2', title: 'Meditation', xp: 30, desc: '10 min mindfulness' },
+    { id: 'lib-mental-3', title: 'Read 20 Pages', xp: 35, desc: 'Book learning time' },
+    { id: 'lib-mental-4', title: 'Brain Dump Journal', xp: 25, desc: 'Clear mental clutter' },
+    { id: 'lib-mental-5', title: 'Learn New Concept', xp: 40, desc: '30 min skill study' },
+    { id: 'lib-mental-6', title: 'Digital Sunset', xp: 30, desc: 'No screens 1hr before bed' },
   ],
   social: [
-    { title: 'Reach Out to Friend', xp: 25, desc: 'Check in on someone' },
-    { title: 'Active Listening', xp: 30, desc: 'Full presence in conversation' },
-    { title: 'Express Gratitude', xp: 20, desc: 'Thank 3 people today' },
-    { title: 'Join Group Activity', xp: 40, desc: 'Community engagement' },
-    { title: 'Have Deep Conversation', xp: 35, desc: 'Beyond small talk' },
+    { id: 'lib-social-1', title: 'Reach Out to Friend', xp: 25, desc: 'Check in on someone' },
+    { id: 'lib-social-2', title: 'Active Listening', xp: 30, desc: 'Full presence in conversation' },
+    { id: 'lib-social-3', title: 'Express Gratitude', xp: 20, desc: 'Thank 3 people today' },
+    { id: 'lib-social-4', title: 'Join Group Activity', xp: 40, desc: 'Community engagement' },
+    { id: 'lib-social-5', title: 'Have Deep Conversation', xp: 35, desc: 'Beyond small talk' },
   ],
   creative: [
-    { title: 'Daily Sketch/Write', xp: 30, desc: '15 min creative practice' },
-    { title: 'Photo Walk', xp: 35, desc: 'Capture 5 interesting shots' },
-    { title: 'Idea Generation', xp: 25, desc: '10 new ideas list' },
-    { title: 'Finish Creative Piece', xp: 50, desc: 'Complete something' },
-    { title: 'Inspiration Hunt', xp: 20, desc: 'Collect 10 references' },
+    { id: 'lib-creative-1', title: 'Daily Sketch/Write', xp: 30, desc: '15 min creative practice' },
+    { id: 'lib-creative-2', title: 'Photo Walk', xp: 35, desc: 'Capture 5 interesting shots' },
+    { id: 'lib-creative-3', title: 'Idea Generation', xp: 25, desc: '10 new ideas list' },
+    { id: 'lib-creative-4', title: 'Finish Creative Piece', xp: 50, desc: 'Complete something' },
+    { id: 'lib-creative-5', title: 'Inspiration Hunt', xp: 20, desc: 'Collect 10 references' },
   ],
   career: [
-    { title: 'Network Outreach', xp: 35, desc: 'Connect with 2 people' },
-    { title: 'Skill Practice', xp: 40, desc: '30 min deliberate practice' },
-    { title: 'Project Progress', xp: 45, desc: 'Move key project forward' },
-    { title: 'Portfolio Update', xp: 30, desc: 'Document recent work' },
-    { title: 'Strategic Planning', xp: 50, desc: 'Weekly review & plan' },
+    { id: 'lib-career-1', title: 'Network Outreach', xp: 35, desc: 'Connect with 2 people' },
+    { id: 'lib-career-2', title: 'Skill Practice', xp: 40, desc: '30 min deliberate practice' },
+    { id: 'lib-career-3', title: 'Project Progress', xp: 45, desc: 'Move key project forward' },
+    { id: 'lib-career-4', title: 'Portfolio Update', xp: 30, desc: 'Document recent work' },
+    { id: 'lib-career-5', title: 'Strategic Planning', xp: 50, desc: 'Weekly review & plan' },
   ],
 };
 
@@ -145,18 +145,62 @@ const TAB_ICONS = {
 const OnboardingScreen = ({ navigation }) => {
   const [step, setStep] = useState(0);
   const steps = [
-    { title: 'Welcome to Life in One Day', body: "Dan Koe's framework in one day." },
-    { title: 'The Framework', body: 'Morning → Day → Night. Vision, Mission, Boss Fight, Quest.' },
-    { title: 'Start Your Journey', body: 'Begin the three-phase reflection.' }
+    {
+      icon: '🌅',
+      title: 'Life in One Day',
+      body: "Dan Koe's framework to fix your entire life in one day.\n\nThree phases. One journal. Your new operating system."
+    },
+    {
+      icon: '📋',
+      title: 'The Three Phases',
+      body: '🌅 Morning — Define your trajectory\n☀️ Day — Stay aware with check-ins\n🌙 Night — Close the loop'
+    },
+    {
+      icon: '🗡️',
+      title: 'Gamified Growth',
+      body: 'Vision = How you win\nMission = 1-year goal\nBoss Fight = 1-month sprint\nQuest = Daily action'
+    },
+    {
+      icon: '🚀',
+      title: 'Ready to Begin?',
+      body: 'Your first reflection starts now.\n\nTap Start to begin the Morning phase.'
+    }
   ];
   const next = () => step < steps.length - 1 ? setStep(step + 1) : navigation.replace('MainTabs');
+  const progress = ((step + 1) / steps.length) * 100;
+
   return (
     <SafeAreaView style={s.screen}>
-      <ScrollView contentContainerStyle={s.scroll}>
-        <Text style={s.title}>{steps[step].title}</Text>
-        <Text style={s.body}>{steps[step].body}</Text>
-        <TouchableOpacity style={s.btn} onPress={next}><Text style={s.btnText}>{step < 2 ? 'Next →' : 'Start'}</Text></TouchableOpacity>
-      </ScrollView>
+      <View style={s.onboardContainer}>
+        {/* Progress indicator */}
+        <View style={s.onboardProgressWrap}>
+          <View style={s.onboardProgressBar}>
+            <View style={[s.onboardProgressFill, {width: `${progress}%`}]} />
+          </View>
+          <View style={s.onboardDots}>
+            {steps.map((_, i) => (
+              <View key={i} style={[s.onboardDot, i <= step && s.onboardDotActive]} />
+            ))}
+          </View>
+        </View>
+
+        <ScrollView contentContainerStyle={s.onboardScroll} showsVerticalScrollIndicator={false}>
+          <View style={s.onboardCard}>
+            <Text style={s.onboardIcon}>{steps[step].icon}</Text>
+            <Text style={s.onboardTitle}>{steps[step].title}</Text>
+            <Text style={s.onboardBody}>{steps[step].body}</Text>
+          </View>
+        </ScrollView>
+
+        <View style={s.onboardBottom}>
+          <TouchableOpacity style={[s.btn, step > 0 && s.btnSecondary]} onPress={() => step > 0 && setStep(step - 1)} disabled={step === 0}>
+            <Text style={[s.btnText, step > 0 && s.btnTextSecondary]}>← Back</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[s.btn, step === steps.length - 1 && s.btnPrimary]} onPress={next}>
+            <Text style={s.btnText}>{step < steps.length - 1 ? 'Next →' : 'Start Journey'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </SafeAreaView>
   );
 };
@@ -336,7 +380,7 @@ const QuestScreen = ({ navigation }) => {
 
   const toggle = (quest) => {
     const id = quest.id;
-    const isCompleted = completedQuests[id] === true;
+    const isCompleted = completedQuests[id] !== undefined;
     if (isCompleted) {
       setCompletedQuests(c => { const n = {...c}; delete n[id]; return n; });
     } else {
@@ -784,4 +828,22 @@ const s = StyleSheet.create({
   setBtnT:{color:'#48C6EF',fontWeight:'600'},
   danger:{marginTop:24,alignItems:'center'},
   dangerT:{color:'#F85149',fontSize:15,fontWeight:'600'},
+
+  // Onboarding
+  onboardContainer:{flex:1,backgroundColor:'#0B0E14',justifyContent:'space-between',paddingHorizontal:24},
+  onboardProgressWrap:{marginTop:60,marginBottom:32},
+  onboardProgressBar:{height:4,borderRadius:2,backgroundColor:'#1F2937',overflow:'hidden'},
+  onboardProgressFill:{height:'100%',backgroundColor:'#48C6EF',borderRadius:2,transition:'width 0.3s'},
+  onboardDots:{flexDirection:'row',justifyContent:'center',gap:8,marginTop:12},
+  onboardDot:{width:8,height:8,borderRadius:4,backgroundColor:'#30363D'},
+  onboardDotActive:{backgroundColor:'#48C6EF'},
+  onboardScroll:{flex:1},
+  onboardCard:{backgroundColor:'#161B22',borderRadius:20,padding:32,borderWidth:1,borderColor:'#30363D'},
+  onboardIcon:{fontSize:64,textAlign:'center',marginBottom:16},
+  onboardTitle:{fontSize:28,fontWeight:'800',color:'#E6EDF3',textAlign:'center',marginBottom:16},
+  onboardBody:{fontSize:16,color:'#8B949E',textAlign:'center',lineHeight:26},
+  onboardBottom:{flexDirection:'row',justifyContent:'space-between',paddingBottom:40,gap:12},
+  btnSecondary:{backgroundColor:'#1F2937'},
+  btnTextSecondary:{color:'#8B949E'},
+  btnPrimary:{backgroundColor:'#48C6EF'},
 });
