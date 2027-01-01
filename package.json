@@ -1,6 +1,6 @@
 {
   "name": "life-in-one-day",
-  "version": "1.0.3",
+  "version": "1.0.0",
   "description": "A mobile app implementing Dan Koe's 'Fix Your Entire Life in One Day' framework with guided reflection, journaling, and alarm reminders",
   "main": "index.js",
   "scripts": {
@@ -26,16 +26,5 @@
     "react-native-screens": "^4.31.0",
     "react-native-web": "^0.21.4"
   },
-  "devDependencies": {
-    "@babel/core": "^7.24.0",
-    "@types/react": "~19.0.10",
-    "typescript": "~5.7.2"
-  },
-  "private": true,
-  "expo": {
-    "jsEngine": "hermes",
-    "autolinking": {
-      "nativeModulesDir": "node_modules"
-    }
-  }
+  "private": true
 }
