@@ -14,6 +14,15 @@ const ReflectionContext = createContext();
 const QuestContext = createContext();
 const HabitContext = createContext();
 
+const AppearanceContext = createContext();
+
+const DEFAULT_APPEARANCE = {
+  theme: 'dark',
+  accentColor: '#48C6EF',
+  fontScale: 1,
+  showStats: true,
+};
+
 const NOTIFICATION_TIMES = {
   morning: { hour: 7, minute: 0 },
   day: [ { hour: 10, minute: 0 }, { hour: 14, minute: 0 }, { hour: 18, minute: 0 } ],
@@ -142,7 +151,7 @@ const TAB_ICONS = {
   Settings: '⚙️',
 };
 
-const OnboardingScreen = ({ navigation }) => {
+const OnboardingScreen = ({ navigation, $theme }) => {
   const [step, setStep] = useState(0);
   const steps = [
     {
@@ -169,34 +178,42 @@ const OnboardingScreen = ({ navigation }) => {
   const next = () => step < steps.length - 1 ? setStep(step + 1) : navigation.replace('MainTabs');
   const progress = ((step + 1) / steps.length) * 100;
 
+  const bgColor = $theme?.bgColor || '#0B0E14';
+  const textColor = $theme?.textColor || '#E6EDF3';
+  const cardColor = $theme?.cardColor || '#161B22';
+  const borderColor = $theme?.borderColor || '#30363D';
+  const mutedColor = $theme?.mutedColor || '#8B949E';
+  const accent = $theme?.accent || '#48C6EF';
+
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, {backgroundColor: bgColor}]}>
+      <StatusBar style={$theme?.theme === 'light' ? 'dark' : 'light'} />
       <View style={s.onboardContainer}>
         {/* Progress indicator */}
         <View style={s.onboardProgressWrap}>
           <View style={s.onboardProgressBar}>
-            <View style={[s.onboardProgressFill, {width: `${progress}%`}]} />
+            <View style={[s.onboardProgressFill, {width: `${progress}%`, backgroundColor: accent}]} />
           </View>
           <View style={s.onboardDots}>
             {steps.map((_, i) => (
-              <View key={i} style={[s.onboardDot, i <= step && s.onboardDotActive]} />
+              <View key={i} style={[s.onboardDot, i <= step && s.onboardDotActive, {backgroundColor: i <= step ? accent : borderColor}]} />
             ))}
           </View>
         </View>
 
         <ScrollView contentContainerStyle={s.onboardScroll} showsVerticalScrollIndicator={false}>
-          <View style={s.onboardCard}>
+          <View style={[s.onboardCard, {backgroundColor: cardColor, borderColor: borderColor}]}>
             <Text style={s.onboardIcon}>{steps[step].icon}</Text>
-            <Text style={s.onboardTitle}>{steps[step].title}</Text>
-            <Text style={s.onboardBody}>{steps[step].body}</Text>
+            <Text style={[s.onboardTitle, { color: textColor}]}>{steps[step].title}</Text>
+            <Text style={[s.onboardBody, { color: mutedColor}]}>{steps[step].body}</Text>
           </View>
         </ScrollView>
 
         <View style={s.onboardBottom}>
-          <TouchableOpacity style={[s.btn, step > 0 && s.btnSecondary]} onPress={() => step > 0 && setStep(step - 1)} disabled={step === 0}>
-            <Text style={[s.btnText, step > 0 && s.btnTextSecondary]}>← Back</Text>
+          <TouchableOpacity style={[s.btn, step > 0 && s.btnSecondary, {backgroundColor: cardColor, borderColor: borderColor}]} onPress={() => step > 0 && setStep(step - 1)} disabled={step === 0}>
+            <Text style={[s.btnText, step > 0 && s.btnTextSecondary, { color: mutedColor}]}>← Back</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[s.btn, step === steps.length - 1 && s.btnPrimary]} onPress={next}>
+          <TouchableOpacity style={[s.btn, step === steps.length - 1 && s.btnPrimary, {backgroundColor: accent}]} onPress={next}>
             <Text style={s.btnText}>{step < steps.length - 1 ? 'Next →' : 'Start Journey'}</Text>
           </TouchableOpacity>
         </View>
@@ -205,7 +222,7 @@ const OnboardingScreen = ({ navigation }) => {
   );
 };
 
-const MainScreen = ({ navigation }) => {
+const MainScreen = ({ navigation, $theme }) => {
   const { responses, setResponses } = useContext(ReflectionContext);
   const [phase, setPhase] = useState('morning');
   const [idx, setIdx] = useState(0);
@@ -215,6 +232,14 @@ const MainScreen = ({ navigation }) => {
   const prompt = data.prompts[idx];
   const progress = ((idx + 1) / data.prompts.length) * 100;
   const overallProgress = (['morning','day','night'].indexOf(phase) * 100 / 3) + (progress / 3);
+
+  const bgColor = $theme?.bgColor || '#0B0E14';
+  const textColor = $theme?.textColor || '#E6EDF3';
+  const cardColor = $theme?.cardColor || '#161B22';
+  const borderColor = $theme?.borderColor || '#30363D';
+  const mutedColor = $theme?.mutedColor || '#8B949E';
+  const accent = $theme?.accent || '#48C6EF';
+  const fontScale = $theme?.fontScale || 1;
 
   const scheduleNotifications = useCallback(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
@@ -263,8 +288,8 @@ const MainScreen = ({ navigation }) => {
   const phaseColor = phaseColors[phase];
 
   return (
-    <SafeAreaView style={s.screen}>
-      <StatusBar style="light" />
+    <SafeAreaView style={[s.screen, {backgroundColor: bgColor}]}>
+      <StatusBar style={$theme?.theme === 'light' ? 'dark' : 'light'} />
       <ScrollView contentContainerStyle={s.scroll}>
         {/* Phase Header with Progress */}
         <View style={s.phaseHeader}>
@@ -294,7 +319,7 @@ const MainScreen = ({ navigation }) => {
 
         {/* Prompt Card */}
         <View style={[s.promptCard, {borderLeftColor: phaseColor}]}>
-          <Text style={[s.promptNumber, {color: phaseColor}]}>Prompt {idx + 1} of {data.prompts.length}</Text>
+          <Text style={[s.promptNumber, { color: phaseColor}]}>Prompt {idx + 1} of {data.prompts.length}</Text>
           <Text style={s.promptQuestion}>{prompt.q}</Text>
 
           {showExample && (
@@ -353,25 +378,52 @@ const MainScreen = ({ navigation }) => {
   );
 };
 
-const JournalScreen = () => {
+const JournalScreen = ({ $theme }) => {
   const { responses } = useContext(ReflectionContext);
   const entries = useMemo(() => Object.entries(responses || {}).flatMap(([phase, arr]) => (arr||[]).map((e,i)=>({key:phase+'-'+i, phase, ...e}))), [responses]);
+  const bgColor = $theme?.bgColor || '#0B0E14';
+  const textColor = $theme?.textColor || '#E6EDF3';
+  const cardColor = $theme?.cardColor || '#161B22';
+  const borderColor = $theme?.borderColor || '#30363D';
+  const mutedColor = $theme?.mutedColor || '#8B949E';
+  const accent = $theme?.accent || '#48C6EF';
+  const fontScale = $theme?.fontScale || 1;
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, {backgroundColor: bgColor}]}>
+      <StatusBar style={$theme?.theme === 'light' ? 'dark' : 'light'} />
       <ScrollView contentContainerStyle={s.scroll}>
-        <Text style={s.title}>Journal</Text>
-        {entries.length===0 && <Text style={s.empty}>No entries yet. Complete a reflection to begin.</Text>}
-        {entries.map(e=>(<View key={e.key} style={s.entry}><Text style={s.eh}>{e.phase}</Text><Text style={s.ep}>{e.prompt}</Text><Text style={s.et}>{e.text}</Text></View>))}
+        <Text style={[s.title, { color: textColor }]}>Journal</Text>
+        {entries.length===0 && <Text style={[s.empty, { color: mutedColor}]}>No entries yet. Complete a reflection to begin.</Text>}
+        {entries.map(e => {
+          const ehStyle = [s.eh, { color: accent }];
+          const epStyle = [s.ep, { color: mutedColor }];
+          const etStyle = [s.et, { color: textColor }];
+          return (
+            <View key={e.key} style={[s.entry, {backgroundColor: cardColor, borderColor: borderColor}]}>
+              <Text style={ehStyle}>{e.phase}</Text>
+              <Text style={epStyle}>{e.prompt}</Text>
+              <Text style={etStyle}>{e.text}</Text>
+            </View>
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const QuestScreen = ({ navigation }) => {
+const QuestScreen = ({ navigation, $theme }) => {
   const [selectedCategory, setSelectedCategory] = useState('physical');
   const [showCreate, setShowCreate] = useState(false);
   const [newQuest, setNewQuest] = useState({ title: '', desc: '', xp: 25 });
   const { customQuests, setCustomQuests, completedQuests, setCompletedQuests } = useContext(QuestContext);
+
+  const bgColor = $theme?.bgColor || '#0B0E14';
+  const textColor = $theme?.textColor || '#E6EDF3';
+  const cardColor = $theme?.cardColor || '#161B22';
+  const borderColor = $theme?.borderColor || '#30363D';
+  const mutedColor = $theme?.mutedColor || '#8B949E';
+  const accent = $theme?.accent || '#48C6EF';
+  const fontScale = $theme?.fontScale || 1;
 
   const library = QUEST_LIBRARY[selectedCategory];
   const customs = customQuests[selectedCategory] || [];
@@ -401,42 +453,43 @@ const QuestScreen = ({ navigation }) => {
   const cat = CATEGORIES.find(c => c.id === selectedCategory);
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, {backgroundColor: bgColor}]}>
+      <StatusBar style={$theme?.theme === 'light' ? 'dark' : 'light'} />
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.headerRow}>
-          <Text style={s.title}>Quest Log</Text>
-          <Text style={s.xpTotal}>{totalXP} XP</Text>
+          <Text style={[s.title, { color: textColor}]}>Quest Log</Text>
+          <Text style={[s.xpTotal, { color: accent}]}>{totalXP} XP</Text>
         </View>
-        <Text style={s.sub}>Vision: Win | Mission: 1yr | Month: Boss Fight | Day: Quest</Text>
+        <Text style={[s.sub, { color: mutedColor}]}>Vision: Win | Mission: 1yr | Month: Boss Fight | Day: Quest</Text>
 
         <View style={s.catTabs}>
           {CATEGORIES.map(c => (
             <TouchableOpacity key={c.id} style={[s.catTab, selectedCategory===c.id && s.catTabActive]} onPress={() => setSelectedCategory(c.id)}>
-              <Text style={[s.catIcon, {color: c.color}]}>{c.icon}</Text>
+              <Text style={[s.catIcon, { color: c.color}]}>{c.icon}</Text>
               <Text style={[s.catLabel, selectedCategory===c.id && s.catLabelActive]}>{c.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        <View style={s.xpCard}>
-          <Text style={s.xpLabel}>Total Experience</Text>
-          <Text style={s.xpVal}>{totalXP} XP</Text>
-          <Text style={s.xpSub}>Rank: {totalXP > 500 ? 'Master' : totalXP > 200 ? 'Adept' : 'Initiate'}</Text>
+        <View style={[s.xpCard, {backgroundColor: cardColor, borderColor: borderColor}]}>
+          <Text style={[s.xpLabel, { color: mutedColor}]}>Total Experience</Text>
+          <Text style={[s.xpVal, { color: accent}]}>{totalXP} XP</Text>
+          <Text style={[s.xpSub, { color: textColor}]}>Rank: {totalXP > 500 ? 'Master' : totalXP > 200 ? 'Adept' : 'Initiate'}</Text>
         </View>
 
-        <View style={s.sectionHead}><Text style={s.sectionTitle}>{cat?.label} Quests</Text>
+        <View style={s.sectionHead}><Text style={[s.sectionTitle, { color: textColor}]}>{cat?.label} Quests</Text>
           <TouchableOpacity style={s.addBtnSmall} onPress={() => setShowCreate(true)}><Text style={s.addBtnSmallText}>+ Custom</Text></TouchableOpacity>
         </View>
 
         {allQuests.map(q => (
-          <TouchableOpacity key={q.id} style={[s.qCard, isDone(q.id) && s.qDone]} onPress={() => toggle(q)}>
+          <TouchableOpacity key={q.id} style={[s.qCard, isDone(q.id) && s.qDone, {backgroundColor: cardColor, borderColor: borderColor}]} onPress={() => toggle(q)}>
             <View style={{flex:1}}>
               <View style={s.qHeader}>
-                <Text style={[s.qType, {color: cat?.color}]}>{q.custom ? 'Custom' : cat?.label}</Text>
+                <Text style={[s.qType, { color: cat?.color}]}>{q.custom ? 'Custom' : cat?.label}</Text>
                 <Text style={s.qXP}>+{q.xp} XP</Text>
               </View>
-              <Text style={[s.qTitle, isDone(q.id) && s.qDoneT]}>{q.title}</Text>
-              {q.desc && <Text style={s.qDesc}>{q.desc}</Text>}
+              <Text style={[s.qTitle, isDone(q.id) && s.qDoneT, { color: isDone(q.id) ? mutedColor : textColor}]}>{q.title}</Text>
+              {q.desc && <Text style={[s.qDesc, { color: mutedColor}]}>{q.desc}</Text>}
             </View>
             <View style={[s.chk, isDone(q.id) && s.chkOn]}>{isDone(q.id) && '✓'}</View>
           </TouchableOpacity>
@@ -464,10 +517,18 @@ const QuestScreen = ({ navigation }) => {
   );
 };
 
-const HabitScreen = () => {
+const HabitScreen = ({ $theme }) => {
   const { habits, setHabits } = useContext(HabitContext);
   const [showCreate, setShowCreate] = useState(false);
   const [nh, setNh] = useState({title: '', cat: 'mental'});
+
+  const bgColor = $theme?.bgColor || '#0B0E14';
+  const textColor = $theme?.textColor || '#E6EDF3';
+  const cardColor = $theme?.cardColor || '#161B22';
+  const borderColor = $theme?.borderColor || '#30363D';
+  const mutedColor = $theme?.mutedColor || '#8B949E';
+  const accent = $theme?.accent || '#48C6EF';
+  const fontScale = $theme?.fontScale || 1;
 
   const add = () => {
     if (!nh.title.trim()) return;
@@ -479,24 +540,25 @@ const HabitScreen = () => {
   const catColors = { physical:'#EF4444', mental:'#3B82F6', social:'#EC4899', creative:'#A855F7', career:'#10B981' };
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, {backgroundColor: bgColor}]}>
+      <StatusBar style={$theme?.theme === 'light' ? 'dark' : 'light'} />
       <ScrollView contentContainerStyle={s.scroll}>
-        <View style={s.headerRow}><Text style={s.title}>Habit Tracker</Text>
+        <View style={s.headerRow}><Text style={[s.title, { color: textColor}]}>Habit Tracker</Text>
           <TouchableOpacity style={s.addBtnSmall} onPress={() => setShowCreate(true)}><Text style={s.addBtnSmallText}>+ Add</Text></TouchableOpacity>
         </View>
-        <Text style={s.sub}>Transform who you are through daily consistency.</Text>
+        <Text style={[s.sub, { color: mutedColor}]}>Transform who you are through daily consistency.</Text>
 
         {habits.map(h => {
           const color = catColors[h.cat] || '#8B949E';
           const cat = CATEGORIES.find(c => c.id === h.cat);
           return (
-            <TouchableOpacity key={h.id} style={s.hCard} onPress={() => setHabits(hs => hs.map(x => x.id===h.id ? {...x, d:!x.d, s:!x.d ? x.s+1 : Math.max(0,x.s-1)} : x))}>
+            <TouchableOpacity key={h.id} style={[s.hCard, {backgroundColor: cardColor, borderColor: borderColor}]} onPress={() => setHabits(hs => hs.map(x => x.id===h.id ? {...x, d:!x.d, s:!x.d ? x.s+1 : Math.max(0,x.s-1)} : x))}>
               <View style={{flex:1}}>
                 <View style={s.hHeader}>
                   <Text style={[s.hName, {color}]}>{h.n}</Text>
                   <Text style={[s.hCat, {color}]}>{cat?.icon} {cat?.label}</Text>
                 </View>
-                <Text style={s.hStreak}>🔥 {h.s} day streak</Text>
+                <Text style={[s.hStreak, { color: mutedColor}]}>🔥 {h.s} day streak</Text>
               </View>
               <View style={[s.chk, h.d && s.chkOn]}>{h.d && '✓'}</View>
             </TouchableOpacity>
@@ -512,8 +574,8 @@ const HabitScreen = () => {
               <View style={s.catTabs}>
                 {CATEGORIES.map(c => (
                   <TouchableOpacity key={c.id} style={[s.catTab, nh.cat===c.id && s.catTabActive]} onPress={() => setNh({...nh, cat: c.id})}>
-                    <Text style={{color: c.color}}>{c.icon}</Text>
-                    <Text style={{color: nh.cat===c.id ? '#fff' : c.color}}>{c.label}</Text>
+                    <Text style={{ color: c.color}}>{c.icon}</Text>
+                    <Text style={{ color: nh.cat===c.id ? '#fff' : c.color}}>{c.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -529,18 +591,23 @@ const HabitScreen = () => {
   );
 };
 
-const SettingsScreen = () => {
+const SettingsScreen = ({ $theme }) => {
   const { setResponses } = useContext(ReflectionContext);
   const { setCustomQuests, setCompletedQuests } = useContext(QuestContext);
   const { setHabits } = useContext(HabitContext);
+  const { appearance, setAppearance } = useContext(AppearanceContext);
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [notifPermitted, setNotifPermitted] = useState(false);
   const [notifSound, setNotifSound] = useState(true);
   const [notifVibration, setNotifVibration] = useState(true);
-  const [theme, setTheme] = useState('dark');
-  const [accentColor, setAccentColor] = useState('#48C6EF');
-  const [fontScale, setFontScale] = useState(1);
-  const [showStats, setShowStats] = useState(true);
+
+  const bgColor = $theme?.bgColor || '#0B0E14';
+  const textColor = $theme?.textColor || '#E6EDF3';
+  const cardColor = $theme?.cardColor || '#161B22';
+  const borderColor = $theme?.borderColor || '#30363D';
+  const mutedColor = $theme?.mutedColor || '#8B949E';
+  const accent = $theme?.accent || '#48C6EF';
+  const fontScale = $theme?.fontScale || 1;
 
   const ACCENT_COLORS = [
     '#48C6EF', // Cyan (default)
@@ -552,6 +619,8 @@ const SettingsScreen = () => {
     '#EC4899', // Pink
     '#06B6D4', // Sky
   ];
+
+  const { theme, accentColor } = appearance;
 
   useEffect(() => {
     Notifications.getPermissionsAsync().then(({ status }) => setNotifPermitted(status === 'granted'));
@@ -626,13 +695,14 @@ const SettingsScreen = () => {
   ];
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, {backgroundColor: bgColor}]}>
+      <StatusBar style={$theme?.theme === 'light' ? 'dark' : 'light'} />
       <ScrollView contentContainerStyle={s.scroll}>
-        <Text style={s.title}>Settings</Text>
+        <Text style={[s.title, { color: textColor}]}>Settings</Text>
 
         {/* Notifications Section */}
-        <View style={s.setCard}>
-          <Text style={s.sectionTitle}>🔔 Notifications</Text>
+        <View style={[s.setCard, {backgroundColor: cardColor, borderColor: borderColor}]}>
+          <Text style={[s.sectionTitle, { color: textColor}]}>🔔 Notifications</Text>
 
           <View style={s.notifToggleRow}>
             <View>
@@ -663,34 +733,34 @@ const SettingsScreen = () => {
 
           {notifEnabled && (
             <>
-              <View style={s.scheduleList}>
+              <View style={[s.scheduleList, {borderTopColor: borderColor}]}>
                 {notifSchedule.map((n, i) => (
                   <View key={i} style={s.scheduleItem}>
                     <View style={s.scheduleTime}>
-                      <Text style={s.scheduleTimeText}>{n.time}</Text>
+                      <Text style={[s.scheduleTimeText, { color: accent}]}>{n.time}</Text>
                     </View>
                     <View style={s.scheduleInfo}>
-                      <Text style={s.scheduleLabel}>{n.label}</Text>
-                      <Text style={s.scheduleDesc}>{n.desc}</Text>
+                      <Text style={[s.scheduleLabel, { color: textColor}]}>{n.label}</Text>
+                      <Text style={[s.scheduleDesc, { color: mutedColor}]}>{n.desc}</Text>
                     </View>
                   </View>
                 ))}
               </View>
 
-              <View style={s.settingRow}>
+              <View style={[s.settingRow, {borderTopColor: borderColor}]}>
                 <View>
-                  <Text style={s.setLabel}>Notification Sound</Text>
-                  <Text style={s.setDesc}>Play sound with notifications</Text>
+                  <Text style={[s.setLabel, { color: textColor}]}>Notification Sound</Text>
+                  <Text style={[s.setDesc, { color: mutedColor}]}>Play sound with notifications</Text>
                 </View>
                 <TouchableOpacity style={[s.toggleBtn, notifSound && s.toggleBtnOn]} onPress={() => setNotifSound(!notifSound)}>
                   <View style={[s.toggleThumb, notifSound && s.toggleThumbOn]} />
                 </TouchableOpacity>
               </View>
 
-              <View style={s.settingRow}>
+              <View style={[s.settingRow, {borderTopColor: borderColor}]}>
                 <View>
-                  <Text style={s.setLabel}>Vibration</Text>
-                  <Text style={s.setDesc}>Vibrate on notification</Text>
+                  <Text style={[s.setLabel, { color: textColor}]}>Vibration</Text>
+                  <Text style={[s.setDesc, { color: mutedColor}]}>Vibrate on notification</Text>
                 </View>
                 <TouchableOpacity style={[s.toggleBtn, notifVibration && s.toggleBtnOn]} onPress={() => setNotifVibration(!notifVibration)}>
                   <View style={[s.toggleThumb, notifVibration && s.toggleThumbOn]} />
@@ -723,8 +793,8 @@ const SettingsScreen = () => {
         </View>
 
         {/* Appearance Section */}
-        <View style={s.setCard}>
-          <Text style={s.sectionTitle}>🎨 Appearance</Text>
+        <View style={[s.setCard, {backgroundColor: cardColor, borderColor: borderColor}]}>
+          <Text style={[s.sectionTitle, { color: textColor}]}>🎨 Appearance</Text>
 
           <View style={s.settingRow}>
             <View>
@@ -735,8 +805,8 @@ const SettingsScreen = () => {
               {['dark', 'light', 'system'].map(t => (
                 <TouchableOpacity
                   key={t}
-                  style={[s.themeOption, theme === t && s.themeOptionActive]}
-                  onPress={() => setTheme(t)}
+                  style={[s.themeOption, theme === t && s.themeOptionActive, {backgroundColor: cardColor, borderColor: borderColor}]}
+                  onPress={() => setAppearance({ theme: t })}
                 >
                   <Text style={[s.themeOptionText, theme === t && s.themeOptionTextActive]}>{t === 'dark' ? '🌙' : t === 'light' ? '☀️' : '📱'}</Text>
                 </TouchableOpacity>
@@ -746,86 +816,100 @@ const SettingsScreen = () => {
 
           <View style={s.settingRow}>
             <View style={{flex:1}}>
-              <Text style={s.setLabel}>Accent Color</Text>
-              <Text style={s.setDesc}>UI highlight color</Text>
+              <Text style={[s.setLabel, { color: textColor}]}>Accent Color</Text>
+              <Text style={[s.setDesc, { color: mutedColor}]}>UI highlight color</Text>
             </View>
             <View style={s.colorPicker}>
               {ACCENT_COLORS.map(c => (
                 <TouchableOpacity
                   key={c}
-                  style={[s.colorDot, accentColor === c && s.colorDotActive]}
-                  onPress={() => setAccentColor(c)}
+                  style={[s.colorDot, accentColor === c && s.colorDotActive, {borderColor: accentColor === c ? '#fff' : borderColor}]}
+                  onPress={() => setAppearance({ accentColor: c })}
                 >
-                  {accentColor === c && <View style={s.colorDotCheck} />}
+                  {accentColor === c && <View style={[s.colorDotCheck, {backgroundColor: accentColor}]} />}
                 </TouchableOpacity>
               ))}
             </View>
           </View>
 
-          <View style={s.settingRow}>
+          <View style={[s.settingRow, {borderTopColor: borderColor}]}>
             <View>
-              <Text style={s.setLabel}>Text Size</Text>
-              <Text style={s.setDesc}>Adjust font scaling</Text>
+              <Text style={[s.setLabel, { color: textColor}]}>Text Size</Text>
+              <Text style={[s.setDesc, { color: mutedColor}]}>Adjust font scaling</Text>
             </View>
             <View style={s.fontScaleRow}>
-              <Text style={s.fontScaleLabel}>A</Text>
-              <View style={s.sliderTrack}>
-                <View style={[s.sliderFill, {width: `${(fontScale - 0.8) / 0.4 * 100}%`}]} />
-                <View style={[s.sliderThumb, {left: `${(fontScale - 0.8) / 0.4 * 100}%`}]} />
+              <Text style={[s.fontScaleLabel, { color: mutedColor}]}>A</Text>
+              <View style={[s.sliderTrack, {backgroundColor: borderColor}]}>
+                <TouchableOpacity
+                  style={s.sliderTouch}
+                  onPressIn={(e) => {
+                    const ratio = e.nativeEvent.locationX / e.nativeEvent.layout.width;
+                    const newScale = Math.max(0.8, Math.min(1.2, 0.8 + ratio * 0.4));
+                    setAppearance({ fontScale: parseFloat(newScale.toFixed(1)) });
+                  }}
+                  onPress={(e) => {
+                    const ratio = e.nativeEvent.locationX / e.nativeEvent.layout.width;
+                    const newScale = Math.max(0.8, Math.min(1.2, 0.8 + ratio * 0.4));
+                    setAppearance({ fontScale: parseFloat(newScale.toFixed(1)) });
+                  }}
+                >
+                  <View style={[s.sliderFill, {width: `${(fontScale - 0.8) / 0.4 * 100}%`}]} />
+                  <View style={[s.sliderThumb, {left: `${(fontScale - 0.8) / 0.4 * 100}%`}]} />
+                </TouchableOpacity>
               </View>
-              <Text style={s.fontScaleLabel}>A</Text>
+              <Text style={[s.fontScaleLabel, { color: mutedColor}]}>A</Text>
             </View>
           </View>
 
-          <View style={s.settingRow}>
+          <View style={[s.settingRow, {borderTopColor: borderColor}]}>
             <View>
-              <Text style={s.setLabel}>Show Statistics</Text>
-              <Text style={s.setDesc}>Display XP, streaks, progress</Text>
+              <Text style={[s.setLabel, { color: textColor}]}>Show Statistics</Text>
+              <Text style={[s.setDesc, { color: mutedColor}]}>Display XP, streaks, progress</Text>
             </View>
-            <TouchableOpacity style={[s.toggleBtn, showStats && s.toggleBtnOn]} onPress={() => setShowStats(!showStats)}>
+            <TouchableOpacity style={[s.toggleBtn, showStats && s.toggleBtnOn]} onPress={() => setAppearance({ showStats: !showStats })}>
               <View style={[s.toggleThumb, showStats && s.toggleThumbOn]} />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Data Section */}
-        <View style={s.setCard}>
-          <Text style={s.sectionTitle}>💾 Data</Text>
+        <View style={[s.setCard, {backgroundColor: cardColor, borderColor: borderColor}]}>
+          <Text style={[s.sectionTitle, { color: textColor}]}>💾 Data</Text>
 
-          <TouchableOpacity style={s.dataBtn} onPress={resetAll}>
+          <TouchableOpacity style={[s.dataBtn, {backgroundColor: '#238636'}]} onPress={resetAll}>
             <Text style={s.dataBtnText}>🗑️ Reset All Data</Text>
             <Text style={s.dataBtnDesc}>Clear reflections, quests, habits</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[s.dataBtn, {backgroundColor: '#1F2937', borderColor: '#30363D'}]} onPress={() => Alert.alert('Export', 'Data export coming soon!')}>
-            <Text style={s.dataBtnText}>📤 Export Data</Text>
-            <Text style={s.dataBtnDesc}>Backup to file</Text>
+          <TouchableOpacity style={[s.dataBtn, {backgroundColor: accent, borderColor: accent}]} onPress={() => Alert.alert('Export', 'Data export coming soon!')}>
+            <Text style={[s.dataBtnText, { color: '#0B0E14'}]}>📤 Export Data</Text>
+            <Text style={[s.dataBtnDesc, { color: '#0B0E14'}]}>Backup to file</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[s.dataBtn, {backgroundColor: '#1F2937', borderColor: '#30363D'}]} onPress={() => Alert.alert('Import', 'Data import coming soon!')}>
+          <TouchableOpacity style={[s.dataBtn, {backgroundColor: cardColor, borderColor: borderColor}]} onPress={() => Alert.alert('Import', 'Data import coming soon!')}>
             <Text style={s.dataBtnText}>📥 Import Data</Text>
             <Text style={s.dataBtnDesc}>Restore from backup</Text>
           </TouchableOpacity>
         </View>
 
         {/* About Section */}
-        <View style={s.setCard}>
-          <Text style={s.sectionTitle}>ℹ️ About</Text>
-          <View style={s.aboutItem}>
-            <Text style={s.aboutLabel}>Version</Text>
-            <Text style={s.aboutValue}>1.0.4</Text>
+        <View style={[s.setCard, {backgroundColor: cardColor, borderColor: borderColor}]}>
+          <Text style={[s.sectionTitle, { color: textColor}]}>ℹ️ About</Text>
+          <View style={[s.aboutItem, {borderBottomColor: borderColor}]}>
+            <Text style={[s.aboutLabel, { color: mutedColor}]}>Version</Text>
+            <Text style={[s.aboutValue, { color: textColor}]}>1.0.5</Text>
+          </View>
+          <View style={[s.aboutItem, {borderBottomColor: borderColor}]}>
+            <Text style={[s.aboutLabel, { color: mutedColor}]}>Framework</Text>
+            <Text style={[s.aboutValue, { color: textColor}]}>Dan Koe - Life in One Day</Text>
+          </View>
+          <View style={[s.aboutItem, {borderBottomColor: borderColor}]}>
+            <Text style={[s.aboutLabel, { color: mutedColor}]}>Built With</Text>
+            <Text style={[s.aboutValue, { color: textColor}]}>Expo + React Native</Text>
           </View>
           <View style={s.aboutItem}>
-            <Text style={s.aboutLabel}>Framework</Text>
-            <Text style={s.aboutValue}>Dan Koe - Life in One Day</Text>
-          </View>
-          <View style={s.aboutItem}>
-            <Text style={s.aboutLabel}>Built With</Text>
-            <Text style={s.aboutValue}>Expo + React Native</Text>
-          </View>
-          <View style={s.aboutItem}>
-            <Text style={s.aboutLabel}>GitHub</Text>
-            <Text style={s.aboutValue}>Yousefhany12/life-in-one-day</Text>
+            <Text style={[s.aboutLabel, { color: mutedColor}]}>GitHub</Text>
+            <Text style={[s.aboutValue, { color: textColor}]}>Yousefhany12/life-in-one-day</Text>
           </View>
         </View>
       </ScrollView>
@@ -863,11 +947,69 @@ const MainTabs = () => {
   useEffect(() => { AsyncStorage.setItem('completedQuests', JSON.stringify(completedQuests)); }, [completedQuests]);
   useEffect(() => { AsyncStorage.setItem('habits', JSON.stringify(habits)); }, [habits]);
 
+  // Appearance provider component
+  const AppearanceProvider = ({ children }) => {
+    const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
+    const [loaded, setLoaded] = useState(false);
+
+    useEffect(() => {
+      AsyncStorage.getItem('appearance').then(v => {
+        if (v) setAppearance({ ...DEFAULT_APPEARANCE, ...JSON.parse(v) });
+        setLoaded(true);
+      });
+    }, []);
+
+    const updateAppearance = useCallback((updates) => {
+      setAppearance(prev => {
+        const next = { ...prev, ...updates };
+        AsyncStorage.setItem('appearance', JSON.stringify(next));
+        return next;
+      });
+    }, []);
+
+    if (!loaded) return <View style={s.screen} />;
+
+    return (
+      <AppearanceContext.Provider value={{ appearance, setAppearance: updateAppearance }}>
+        {children}
+      </AppearanceContext.Provider>
+    );
+  };
+
+  const AppearanceConsumer = ({ children }) => {
+    const { appearance } = useContext(AppearanceContext);
+    const bgColor = appearance.theme === 'light' ? '#F5F5F5' : '#0B0E14';
+    const textColor = appearance.theme === 'light' ? '#1A1A2E' : '#E6EDF3';
+    const cardColor = appearance.theme === 'light' ? '#FFFFFF' : '#161B22';
+    const borderColor = appearance.theme === 'light' ? '#E0E0E0' : '#30363D';
+    const mutedColor = appearance.theme === 'light' ? '#757575' : '#8B949E';
+    const accent = appearance.accentColor;
+    const fontScale = appearance.fontScale;
+
+    return (
+      <View style={{ flex: 1, backgroundColor: bgColor }}>
+        {React.Children.map(children, child =>
+          React.isValidElement(child)
+            ? React.cloneElement(child, {
+                $theme: {
+                  bgColor, textColor, cardColor, borderColor, mutedColor, accent, fontScale,
+                  theme: appearance.theme,
+                  showStats: appearance.showStats,
+                }
+              })
+            : child
+        )}
+      </View>
+    );
+  };
+
   return (
     <ReflectionContext.Provider value={{ responses, setResponses }}>
       <QuestContext.Provider value={{ customQuests, setCustomQuests, completedQuests, setCompletedQuests }}>
         <HabitContext.Provider value={{ habits, setHabits }}>
-          <Tab.Navigator
+          <AppearanceProvider>
+            <AppearanceConsumer>
+            <Tab.Navigator
             screenOptions={({ route }) => ({
               headerShown: false,
               tabBarStyle: { backgroundColor: '#161B22', borderTopColor: '#30363D', height: 70 },
@@ -883,10 +1025,12 @@ const MainTabs = () => {
             <Tab.Screen name="Journal" component={JournalScreen} options={{ tabBarLabel: 'Journal', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>📓</Text> }} />
             <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarLabel: 'Settings', tabBarIcon: ({focused, color}) => <Text style={{fontSize: focused?24:22, color}}>⚙️</Text> }} />
           </Tab.Navigator>
-        </HabitContext.Provider>
-      </QuestContext.Provider>
-    </ReflectionContext.Provider>
-  );
+            </AppearanceConsumer>
+        </AppearanceProvider>
+      </HabitContext.Provider>
+    </QuestContext.Provider>
+  </ReflectionContext.Provider>
+);
 };
 
 export default function App() {
@@ -906,7 +1050,7 @@ const s = StyleSheet.create({
   title:{fontSize:26,fontWeight:'800',color:'#E6EDF3',marginBottom:8,textAlign:'center'},
   body:{fontSize:14,color:'#8B949E',marginBottom:20,textAlign:'center',lineHeight:22},
   btn:{backgroundColor:'#48C6EF',paddingVertical:14,paddingHorizontal:32,borderRadius:12,alignItems:'center',marginTop:8},
-  btnText:{color:'#0B0E14',fontSize:17,fontWeight:'700'},
+  btnText:{ color:'#0B0E14',fontSize:17,fontWeight:'700'},
 
   // Phase header
   phaseHeader:{flexDirection:'row',alignItems:'center',gap:12,marginBottom:16},
@@ -934,7 +1078,7 @@ const s = StyleSheet.create({
   hintWrap:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   hintText:{fontSize:13,color:'#8B949E',fontStyle:'italic'},
   exampleBtn:{backgroundColor:'#30363D',paddingHorizontal:12,paddingVertical:6,borderRadius:8},
-  exampleBtnText:{color:'#48C6EF',fontSize:12,fontWeight:'600'},
+  exampleBtnText:{ color:'#48C6EF',fontSize:12,fontWeight:'600'},
 
   // Input
   inputWrap:{borderWidth:1,borderColor:'#30363D',borderRadius:12,padding:14,marginBottom:20,backgroundColor:'#161B22'},
@@ -943,9 +1087,9 @@ const s = StyleSheet.create({
   // Actions
   actionRow:{flexDirection:'row',justifyContent:'space-between',gap:12,marginBottom:24},
   backBtn:{flex:1,backgroundColor:'#1F2937',paddingVertical:14,borderRadius:12,alignItems:'center'},
-  backBtnText:{color:'#8B949E',fontSize:16,fontWeight:'600'},
+  backBtnText:{ color:'#8B949E',fontSize:16,fontWeight:'600'},
   submitBtn:{flex:1,paddingVertical:14,borderRadius:12,alignItems:'center'},
-  submitBtnText:{color:'#0B0E14',fontSize:16,fontWeight:'700'},
+  submitBtnText:{ color:'#0B0E14',fontSize:16,fontWeight:'700'},
 
   // Phase nav dots
   phaseNav:{flexDirection:'row',justifyContent:'center',gap:12,paddingTop:8},
@@ -953,14 +1097,14 @@ const s = StyleSheet.create({
   phaseDotActive:{transform:[{scale:1.1}]},
   phaseDotDone:{opacity:0.7},
   phaseDotLabel:{fontSize:22},
-  phaseDotLabelActive:{color:'#fff'},
+  phaseDotLabelActive:{ color:'#fff'},
 
   // Journal
   entry:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
   eh:{fontSize:12,fontWeight:'600',color:'#48C6EF',textTransform:'capitalize',marginBottom:4},
   ep:{fontSize:13,color:'#8B949E',marginBottom:6,fontStyle:'italic'},
   et:{fontSize:15,color:'#E6EDF3',lineHeight:22},
-  empty:{color:'#8B949E',textAlign:'center',fontSize:15,marginTop:40},
+  empty:{ color:'#8B949E',textAlign:'center',fontSize:15,marginTop:40},
 
   // Quest categories
   catTabs:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:16},
@@ -968,24 +1112,24 @@ const s = StyleSheet.create({
   catTabActive:{backgroundColor:'#1F2937',borderColor:'transparent'},
   catIcon:{fontSize:16},
   catLabel:{fontSize:13,fontWeight:'600',color:'#8B949E'},
-  catLabelActive:{color:'#fff'},
+  catLabelActive:{ color:'#fff'},
 
   xpCard:{backgroundColor:'#161B22',padding:20,borderRadius:16,alignItems:'center',marginBottom:20,borderWidth:1,borderColor:'#30363D'},
-  xpLabel:{color:'#8B949E',fontSize:12,textTransform:'uppercase',letterSpacing:1},
-  xpVal:{color:'#48C6EF',fontSize:32,fontWeight:'800',marginVertical:4},
-  xpSub:{color:'#E6EDF3',fontSize:14,fontWeight:'600'},
+  xpLabel:{ color:'#8B949E',fontSize:12,textTransform:'uppercase',letterSpacing:1},
+  xpVal:{ color:'#48C6EF',fontSize:32,fontWeight:'800',marginVertical:4},
+  xpSub:{ color:'#E6EDF3',fontSize:14,fontWeight:'600'},
 
   sectionHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:12,marginTop:8},
   sectionTitle:{fontSize:16,fontWeight:'700',color:'#E6EDF3'},
   addBtnSmall:{backgroundColor:'#30363D',paddingHorizontal:12,paddingVertical:6,borderRadius:8},
-  addBtnSmallText:{color:'#48C6EF',fontSize:12,fontWeight:'600'},
+  addBtnSmallText:{ color:'#48C6EF',fontSize:12,fontWeight:'600'},
 
   qCard:{backgroundColor:'#161B22',padding:16,borderRadius:12,marginBottom:12,flexDirection:'row',alignItems:'flex-start',borderWidth:1,borderColor:'#30363D'},
   qDone:{opacity:0.5,borderColor:'#238636'},
   qHeader:{flexDirection:'row',justifyContent:'space-between',marginBottom:6},
   qType:{fontSize:11,fontWeight:'600',textTransform:'uppercase'},
   qXP:{fontSize:12,fontWeight:'700',color:'#48C6EF'},
-  qTitle:{color:'#E6EDF3',fontSize:15,fontWeight:'600',marginBottom:4},
+  qTitle:{ color:'#E6EDF3',fontSize:15,fontWeight:'600',marginBottom:4},
   qDoneT:{textDecorationLine:'line-through',color:'#8B949E'},
   qDesc:{fontSize:13,color:'#8B949E'},
   chk:{width:26,height:26,borderRadius:8,borderWidth:2,borderColor:'#8B949E',justifyContent:'center',alignItems:'center',marginLeft:12,marginTop:2},
@@ -1008,16 +1152,16 @@ const s = StyleSheet.create({
   modalXP:{flex:1,backgroundColor:'#0B0E14',borderRadius:8,padding:14,color:'#E6EDF3',borderWidth:1,borderColor:'#30363D',fontSize:16,keyboardType:'numeric'},
   modalBtns:{flexDirection:'row',gap:12,marginTop:8},
   modalCancel:{flex:1,backgroundColor:'#30363D',paddingVertical:12,borderRadius:8,alignItems:'center'},
-  modalCancelText:{color:'#8B949E',fontWeight:'600'},
+  modalCancelText:{ color:'#8B949E',fontWeight:'600'},
   modalConfirm:{flex:1,paddingVertical:12,borderRadius:8,alignItems:'center'},
-  modalConfirmText:{color:'#0B0E14',fontWeight:'700'},
+  modalConfirmText:{ color:'#0B0E14',fontWeight:'700'},
 
   // Settings
   setCard:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
   setLabel:{fontSize:14,color:'#8B949E',marginBottom:4},
   setDesc:{fontSize:12,color:'#58A6FF',marginTop:2},
   setBtn:{backgroundColor:'#30363D',borderRadius:8,paddingVertical:10,paddingHorizontal:16,alignItems:'center'},
-  setBtnT:{color:'#48C6EF',fontWeight:'600'},
+  setBtnT:{ color:'#48C6EF',fontWeight:'600'},
   notifToggleRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   toggleBtn:{width:52,height:28,borderRadius:14,backgroundColor:'#30363D',justifyContent:'center',paddingHorizontal:2},
   toggleBtnOn:{backgroundColor:'#48C6EF'},
@@ -1035,7 +1179,7 @@ const s = StyleSheet.create({
   themeOption:{width:44,height:44,borderRadius:10,backgroundColor:'#0B0E14',borderWidth:1,borderColor:'#30363D',alignItems:'center',justifyContent:'center'},
   themeOptionActive:{borderColor:'#48C6EF',backgroundColor:'#161B22'},
   themeOptionText:{fontSize:20},
-  themeOptionTextActive:{color:'#48C6EF'},
+  themeOptionTextActive:{ color:'#48C6EF'},
   colorPicker:{flexDirection:'row',gap:8},
   colorDot:{width:28,height:28,borderRadius:14,borderWidth:2,borderColor:'#30363D'},
   colorDotActive:{borderColor:'#fff',transform:[{scale:1.1}]},
@@ -1045,15 +1189,16 @@ const s = StyleSheet.create({
   sliderTrack:{flex:1,height:6,borderRadius:3,backgroundColor:'#30363D'},
   sliderFill:{height:'100%',backgroundColor:'#48C6EF',borderRadius:3},
   sliderThumb:{position:'absolute',top:-6,width:18,height:18,borderRadius:9,backgroundColor:'#48C6EF',borderWidth:2,borderColor:'#fff'},
+  sliderTouch:{flex:1},
   sectionTitle:{fontSize:16,fontWeight:'700',color:'#E6EDF3',marginBottom:16},
   dataBtn:{backgroundColor:'#238636',borderRadius:8,padding:14,flexDirection:'row',alignItems:'center',gap:12,marginBottom:8},
-  dataBtnText:{color:'#fff',fontSize:15,fontWeight:'600',flex:1},
-  dataBtnDesc:{color:'#8B949E',fontSize:12,flex:1,textAlign:'right'},
+  dataBtnText:{ color:'#fff',fontSize:15,fontWeight:'600',flex:1},
+  dataBtnDesc:{ color:'#8B949E',fontSize:12,flex:1,textAlign:'right'},
   aboutItem:{flexDirection:'row',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#30363D'},
   aboutLabel:{fontSize:14,color:'#8B949E'},
   aboutValue:{fontSize:14,color:'#E6EDF3',fontWeight:'600'},
   danger:{marginTop:24,alignItems:'center'},
-  dangerT:{color:'#F85149',fontSize:15,fontWeight:'600'},
+  dangerT:{ color:'#F85149',fontSize:15,fontWeight:'600'},
 
   // Onboarding
   onboardContainer:{flex:1,backgroundColor:'#0B0E14',justifyContent:'space-between',paddingHorizontal:24},
@@ -1070,6 +1215,6 @@ const s = StyleSheet.create({
   onboardBody:{fontSize:16,color:'#8B949E',textAlign:'center',lineHeight:26},
   onboardBottom:{flexDirection:'row',justifyContent:'space-between',paddingBottom:40,gap:12},
   btnSecondary:{backgroundColor:'#1F2937'},
-  btnTextSecondary:{color:'#8B949E'},
+  btnTextSecondary:{ color:'#8B949E'},
   btnPrimary:{backgroundColor:'#48C6EF'},
 });
