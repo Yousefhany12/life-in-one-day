@@ -535,6 +535,23 @@ const SettingsScreen = () => {
   const { setHabits } = useContext(HabitContext);
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [notifPermitted, setNotifPermitted] = useState(false);
+  const [notifSound, setNotifSound] = useState(true);
+  const [notifVibration, setNotifVibration] = useState(true);
+  const [theme, setTheme] = useState('dark');
+  const [accentColor, setAccentColor] = useState('#48C6EF');
+  const [fontScale, setFontScale] = useState(1);
+  const [showStats, setShowStats] = useState(true);
+
+  const ACCENT_COLORS = [
+    '#48C6EF', // Cyan (default)
+    '#EF4444', // Red
+    '#3B82F6', // Blue
+    '#10B981', // Green
+    '#A855F7', // Purple
+    '#F59E0B', // Amber
+    '#EC4899', // Pink
+    '#06B6D4', // Sky
+  ];
 
   useEffect(() => {
     Notifications.getPermissionsAsync().then(({ status }) => setNotifPermitted(status === 'granted'));
@@ -542,11 +559,14 @@ const SettingsScreen = () => {
 
   const scheduleNotifications = useCallback(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
-    if (!notifPermitted) return;
+    if (!notifPermitted || !notifEnabled) return;
+
+    const sound = notifSound;
+    const vibrate = notifVibration;
 
     // Morning notification
     await Notifications.scheduleNotificationAsync({
-      content: { title: "🌅 Morning Reflection", body: "Define your trajectory for today", sound: true },
+      content: { title: "🌅 Morning Reflection", body: "Define your trajectory for today", sound, vibrate },
       trigger: { hour: 7, minute: 0, repeats: true }
     });
 
@@ -554,22 +574,27 @@ const SettingsScreen = () => {
     NOTIFICATION_TIMES.day.forEach(async (t, i) => {
       const prompts = FRAMEWORK.phases.day.prompts;
       await Notifications.scheduleNotificationAsync({
-        content: { title: `☀️ Check-in ${i+1}`, body: prompts[i]?.q || "What am I avoiding right now?", sound: true },
+        content: { title: `☀️ Check-in ${i+1}`, body: prompts[i]?.q || "What am I avoiding right now?", sound, vibrate },
         trigger: { hour: t.hour, minute: t.minute, repeats: true }
       });
     });
 
     // Night notification
     await Notifications.scheduleNotificationAsync({
-      content: { title: "🌙 Evening Summary", body: "Close the loop on your day", sound: true },
+      content: { title: "🌙 Evening Summary", body: "Close the loop on your day", sound, vibrate },
       trigger: { hour: 21, minute: 0, repeats: true }
     });
-  }, [notifPermitted]);
+  }, [notifPermitted, notifEnabled, notifSound, notifVibration]);
 
   const sendTestNotification = async () => {
     if (!notifPermitted) return;
     await Notifications.scheduleNotificationAsync({
-      content: { title: "🧪 Test Notification", body: "Notifications are working! You'll receive daily check-ins.", sound: true },
+      content: {
+        title: "🧪 Test Notification",
+        body: "Notifications are working! You'll receive daily check-ins.",
+        sound: notifSound,
+        vibrate: notifVibration
+      },
       trigger: null // immediate
     });
   };
@@ -605,11 +630,14 @@ const SettingsScreen = () => {
       <ScrollView contentContainerStyle={s.scroll}>
         <Text style={s.title}>Settings</Text>
 
+        {/* Notifications Section */}
         <View style={s.setCard}>
+          <Text style={s.sectionTitle}>🔔 Notifications</Text>
+
           <View style={s.notifToggleRow}>
             <View>
               <Text style={s.setLabel}>Daily Notifications</Text>
-              <Text style={s.setDesc}>{notifEnabled ? 'Scheduled at 5 fixed times daily' : 'Tap to enable'}</Text>
+              <Text style={s.setDesc}>{notifEnabled ? '5 scheduled check-ins daily' : 'Tap to enable'}</Text>
             </View>
             <TouchableOpacity style={[s.toggleBtn, notifEnabled && s.toggleBtnOn]} onPress={() => {
               const newState = !notifEnabled;
@@ -634,30 +662,172 @@ const SettingsScreen = () => {
           </View>
 
           {notifEnabled && (
-            <View style={s.scheduleList}>
-              {notifSchedule.map((n, i) => (
-                <View key={i} style={s.scheduleItem}>
-                  <View style={s.scheduleTime}>
-                    <Text style={s.scheduleTimeText}>{n.time}</Text>
+            <>
+              <View style={s.scheduleList}>
+                {notifSchedule.map((n, i) => (
+                  <View key={i} style={s.scheduleItem}>
+                    <View style={s.scheduleTime}>
+                      <Text style={s.scheduleTimeText}>{n.time}</Text>
+                    </View>
+                    <View style={s.scheduleInfo}>
+                      <Text style={s.scheduleLabel}>{n.label}</Text>
+                      <Text style={s.scheduleDesc}>{n.desc}</Text>
+                    </View>
                   </View>
-                  <View style={s.scheduleInfo}>
-                    <Text style={s.scheduleLabel}>{n.label}</Text>
-                    <Text style={s.scheduleDesc}>{n.desc}</Text>
-                  </View>
+                ))}
+              </View>
+
+              <View style={s.settingRow}>
+                <View>
+                  <Text style={s.setLabel}>Notification Sound</Text>
+                  <Text style={s.setDesc}>Play sound with notifications</Text>
                 </View>
-              ))}
-            </View>
+                <TouchableOpacity style={[s.toggleBtn, notifSound && s.toggleBtnOn]} onPress={() => setNotifSound(!notifSound)}>
+                  <View style={[s.toggleThumb, notifSound && s.toggleThumbOn]} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={s.settingRow}>
+                <View>
+                  <Text style={s.setLabel}>Vibration</Text>
+                  <Text style={s.setDesc}>Vibrate on notification</Text>
+                </View>
+                <TouchableOpacity style={[s.toggleBtn, notifVibration && s.toggleBtnOn]} onPress={() => setNotifVibration(!notifVibration)}>
+                  <View style={[s.toggleThumb, notifVibration && s.toggleThumbOn]} />
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity style={[s.setBtn, {marginTop: 12, backgroundColor: '#238636'}]}
+                onPress={sendTestNotification}>
+                <Text style={s.setBtnT}>Send Test Notification</Text>
+              </TouchableOpacity>
+            </>
           )}
 
-          <TouchableOpacity style={[s.setBtn, {marginTop: 12, backgroundColor: notifEnabled ? '#238636' : '#30363D'}]}
-            onPress={notifPermitted ? sendTestNotification : () => Notifications.requestPermissionsAsync()}>
-            <Text style={s.setBtnT}>{notifPermitted ? 'Send Test Notification' : 'Request Permission'}</Text>
+          {!notifEnabled && notifPermitted && (
+            <TouchableOpacity style={[s.setBtn, {marginTop: 12, backgroundColor: '#30363D'}]}
+              onPress={() => { setNotifEnabled(true); scheduleNotifications(); sendTestNotification(); }}>
+              <Text style={s.setBtnT}>Enable & Send Test</Text>
+            </TouchableOpacity>
+          )}
+
+          {!notifPermitted && (
+            <TouchableOpacity style={[s.setBtn, {marginTop: 12, backgroundColor: '#30363D'}]}
+              onPress={() => Notifications.requestPermissionsAsync().then(({status}) => {
+                setNotifPermitted(status === 'granted');
+                if (status === 'granted') { setNotifEnabled(true); scheduleNotifications(); sendTestNotification(); }
+              })}>
+              <Text style={s.setBtnT}>Request Permission</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Appearance Section */}
+        <View style={s.setCard}>
+          <Text style={s.sectionTitle}>🎨 Appearance</Text>
+
+          <View style={s.settingRow}>
+            <View>
+              <Text style={s.setLabel}>Theme</Text>
+              <Text style={s.setDesc}>Choose color scheme</Text>
+            </View>
+            <View style={s.themeOptions}>
+              {['dark', 'light', 'system'].map(t => (
+                <TouchableOpacity
+                  key={t}
+                  style={[s.themeOption, theme === t && s.themeOptionActive]}
+                  onPress={() => setTheme(t)}
+                >
+                  <Text style={[s.themeOptionText, theme === t && s.themeOptionTextActive]}>{t === 'dark' ? '🌙' : t === 'light' ? '☀️' : '📱'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          <View style={s.settingRow}>
+            <View style={{flex:1}}>
+              <Text style={s.setLabel}>Accent Color</Text>
+              <Text style={s.setDesc}>UI highlight color</Text>
+            </View>
+            <View style={s.colorPicker}>
+              {ACCENT_COLORS.map(c => (
+                <TouchableOpacity
+                  key={c}
+                  style={[s.colorDot, accentColor === c && s.colorDotActive]}
+                  onPress={() => setAccentColor(c)}
+                >
+                  {accentColor === c && <View style={s.colorDotCheck} />}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          <View style={s.settingRow}>
+            <View>
+              <Text style={s.setLabel}>Text Size</Text>
+              <Text style={s.setDesc}>Adjust font scaling</Text>
+            </View>
+            <View style={s.fontScaleRow}>
+              <Text style={s.fontScaleLabel}>A</Text>
+              <View style={s.sliderTrack}>
+                <View style={[s.sliderFill, {width: `${(fontScale - 0.8) / 0.4 * 100}%`}]} />
+                <View style={[s.sliderThumb, {left: `${(fontScale - 0.8) / 0.4 * 100}%`}]} />
+              </View>
+              <Text style={s.fontScaleLabel}>A</Text>
+            </View>
+          </View>
+
+          <View style={s.settingRow}>
+            <View>
+              <Text style={s.setLabel}>Show Statistics</Text>
+              <Text style={s.setDesc}>Display XP, streaks, progress</Text>
+            </View>
+            <TouchableOpacity style={[s.toggleBtn, showStats && s.toggleBtnOn]} onPress={() => setShowStats(!showStats)}>
+              <View style={[s.toggleThumb, showStats && s.toggleThumbOn]} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Data Section */}
+        <View style={s.setCard}>
+          <Text style={s.sectionTitle}>💾 Data</Text>
+
+          <TouchableOpacity style={s.dataBtn} onPress={resetAll}>
+            <Text style={s.dataBtnText}>🗑️ Reset All Data</Text>
+            <Text style={s.dataBtnDesc}>Clear reflections, quests, habits</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[s.dataBtn, {backgroundColor: '#1F2937', borderColor: '#30363D'}]} onPress={() => Alert.alert('Export', 'Data export coming soon!')}>
+            <Text style={s.dataBtnText}>📤 Export Data</Text>
+            <Text style={s.dataBtnDesc}>Backup to file</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[s.dataBtn, {backgroundColor: '#1F2937', borderColor: '#30363D'}]} onPress={() => Alert.alert('Import', 'Data import coming soon!')}>
+            <Text style={s.dataBtnText}>📥 Import Data</Text>
+            <Text style={s.dataBtnDesc}>Restore from backup</Text>
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={s.danger} onPress={resetAll}>
-          <Text style={s.dangerT}>Reset All Data</Text>
-        </TouchableOpacity>
+        {/* About Section */}
+        <View style={s.setCard}>
+          <Text style={s.sectionTitle}>ℹ️ About</Text>
+          <View style={s.aboutItem}>
+            <Text style={s.aboutLabel}>Version</Text>
+            <Text style={s.aboutValue}>1.0.4</Text>
+          </View>
+          <View style={s.aboutItem}>
+            <Text style={s.aboutLabel}>Framework</Text>
+            <Text style={s.aboutValue}>Dan Koe - Life in One Day</Text>
+          </View>
+          <View style={s.aboutItem}>
+            <Text style={s.aboutLabel}>Built With</Text>
+            <Text style={s.aboutValue}>Expo + React Native</Text>
+          </View>
+          <View style={s.aboutItem}>
+            <Text style={s.aboutLabel}>GitHub</Text>
+            <Text style={s.aboutValue}>Yousefhany12/life-in-one-day</Text>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -860,6 +1030,28 @@ const s = StyleSheet.create({
   scheduleInfo:{flex:1},
   scheduleLabel:{fontSize:13,fontWeight:'600',color:'#E6EDF3'},
   scheduleDesc:{fontSize:11,color:'#8B949E',marginTop:2},
+  settingRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:8},
+  themeOptions:{flexDirection:'row',gap:8},
+  themeOption:{width:44,height:44,borderRadius:10,backgroundColor:'#0B0E14',borderWidth:1,borderColor:'#30363D',alignItems:'center',justifyContent:'center'},
+  themeOptionActive:{borderColor:'#48C6EF',backgroundColor:'#161B22'},
+  themeOptionText:{fontSize:20},
+  themeOptionTextActive:{color:'#48C6EF'},
+  colorPicker:{flexDirection:'row',gap:8},
+  colorDot:{width:28,height:28,borderRadius:14,borderWidth:2,borderColor:'#30363D'},
+  colorDotActive:{borderColor:'#fff',transform:[{scale:1.1}]},
+  colorDotCheck:{width:'100%',height:'100%',borderRadius:14,justifyContent:'center',alignItems:'center'},
+  fontScaleRow:{flexDirection:'row',alignItems:'center',gap:12,flex:1},
+  fontScaleLabel:{fontSize:16,fontWeight:'600',color:'#8B949E',width:24},
+  sliderTrack:{flex:1,height:6,borderRadius:3,backgroundColor:'#30363D'},
+  sliderFill:{height:'100%',backgroundColor:'#48C6EF',borderRadius:3},
+  sliderThumb:{position:'absolute',top:-6,width:18,height:18,borderRadius:9,backgroundColor:'#48C6EF',borderWidth:2,borderColor:'#fff'},
+  sectionTitle:{fontSize:16,fontWeight:'700',color:'#E6EDF3',marginBottom:16},
+  dataBtn:{backgroundColor:'#238636',borderRadius:8,padding:14,flexDirection:'row',alignItems:'center',gap:12,marginBottom:8},
+  dataBtnText:{color:'#fff',fontSize:15,fontWeight:'600',flex:1},
+  dataBtnDesc:{color:'#8B949E',fontSize:12,flex:1,textAlign:'right'},
+  aboutItem:{flexDirection:'row',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#30363D'},
+  aboutLabel:{fontSize:14,color:'#8B949E'},
+  aboutValue:{fontSize:14,color:'#E6EDF3',fontWeight:'600'},
   danger:{marginTop:24,alignItems:'center'},
   dangerT:{color:'#F85149',fontSize:15,fontWeight:'600'},
 
