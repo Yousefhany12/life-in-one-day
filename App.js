@@ -533,6 +533,46 @@ const SettingsScreen = () => {
   const { setResponses } = useContext(ReflectionContext);
   const { setCustomQuests, setCompletedQuests } = useContext(QuestContext);
   const { setHabits } = useContext(HabitContext);
+  const [notifEnabled, setNotifEnabled] = useState(false);
+  const [notifPermitted, setNotifPermitted] = useState(false);
+
+  useEffect(() => {
+    Notifications.getPermissionsAsync().then(({ status }) => setNotifPermitted(status === 'granted'));
+  }, []);
+
+  const scheduleNotifications = useCallback(async () => {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    if (!notifPermitted) return;
+
+    // Morning notification
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "🌅 Morning Reflection", body: "Define your trajectory for today", sound: true },
+      trigger: { hour: 7, minute: 0, repeats: true }
+    });
+
+    // Day notifications (3x)
+    NOTIFICATION_TIMES.day.forEach(async (t, i) => {
+      const prompts = FRAMEWORK.phases.day.prompts;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: `☀️ Check-in ${i+1}`, body: prompts[i]?.q || "What am I avoiding right now?", sound: true },
+        trigger: { hour: t.hour, minute: t.minute, repeats: true }
+      });
+    });
+
+    // Night notification
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "🌙 Evening Summary", body: "Close the loop on your day", sound: true },
+      trigger: { hour: 21, minute: 0, repeats: true }
+    });
+  }, [notifPermitted]);
+
+  const sendTestNotification = async () => {
+    if (!notifPermitted) return;
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "🧪 Test Notification", body: "Notifications are working! You'll receive daily check-ins.", sound: true },
+      trigger: null // immediate
+    });
+  };
 
   const resetAll = () => {
     Alert.alert('Reset All Data?', 'This will clear reflections, quests, and habits.', [
@@ -552,12 +592,69 @@ const SettingsScreen = () => {
     ]);
   };
 
+  const notifSchedule = [
+    { time: '7:00 AM', label: '🌅 Morning Reflection', desc: 'Define your trajectory' },
+    { time: '10:00 AM', label: '☀️ Day Check-in 1', desc: 'What am I avoiding?' },
+    { time: '2:00 PM', label: '☀️ Day Check-in 2', desc: 'What decision am I putting off?' },
+    { time: '6:00 PM', label: '☀️ Day Check-in 3', desc: 'What am I pretending not to see?' },
+    { time: '9:00 PM', label: '🌙 Evening Summary', desc: 'Close the loop' },
+  ];
+
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView contentContainerStyle={s.scroll}>
         <Text style={s.title}>Settings</Text>
-        <View style={s.setCard}><Text style={s.setLabel}>Notifications</Text>
-          <TouchableOpacity style={s.setBtn} onPress={()=>Notifications.requestPermissionsAsync()}><Text style={s.setBtnT}>Request Permission</Text></TouchableOpacity></View>
+
+        <View style={s.setCard}>
+          <View style={s.notifToggleRow}>
+            <View>
+              <Text style={s.setLabel}>Daily Notifications</Text>
+              <Text style={s.setDesc}>{notifEnabled ? 'Scheduled at 5 fixed times daily' : 'Tap to enable'}</Text>
+            </View>
+            <TouchableOpacity style={[s.toggleBtn, notifEnabled && s.toggleBtnOn]} onPress={() => {
+              const newState = !notifEnabled;
+              setNotifEnabled(newState);
+              if (newState) {
+                Notifications.requestPermissionsAsync().then(({ status }) => {
+                  setNotifPermitted(status === 'granted');
+                  if (status === 'granted') {
+                    scheduleNotifications();
+                    sendTestNotification();
+                  } else {
+                    setNotifEnabled(false);
+                    Alert.alert('Permission Needed', 'Enable notifications in system settings to receive daily check-ins.');
+                  }
+                });
+              } else {
+                Notifications.cancelAllScheduledNotificationsAsync();
+              }
+            }}>
+              <View style={[s.toggleThumb, notifEnabled && s.toggleThumbOn]} />
+            </TouchableOpacity>
+          </View>
+
+          {notifEnabled && (
+            <View style={s.scheduleList}>
+              {notifSchedule.map((n, i) => (
+                <View key={i} style={s.scheduleItem}>
+                  <View style={s.scheduleTime}>
+                    <Text style={s.scheduleTimeText}>{n.time}</Text>
+                  </View>
+                  <View style={s.scheduleInfo}>
+                    <Text style={s.scheduleLabel}>{n.label}</Text>
+                    <Text style={s.scheduleDesc}>{n.desc}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+
+          <TouchableOpacity style={[s.setBtn, {marginTop: 12, backgroundColor: notifEnabled ? '#238636' : '#30363D'}]}
+            onPress={notifPermitted ? sendTestNotification : () => Notifications.requestPermissionsAsync()}>
+            <Text style={s.setBtnT}>{notifPermitted ? 'Send Test Notification' : 'Request Permission'}</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={s.danger} onPress={resetAll}>
           <Text style={s.dangerT}>Reset All Data</Text>
         </TouchableOpacity>
@@ -748,8 +845,21 @@ const s = StyleSheet.create({
   // Settings
   setCard:{backgroundColor:'#161B22',borderRadius:12,padding:16,marginBottom:12,borderWidth:1,borderColor:'#30363D'},
   setLabel:{fontSize:14,color:'#8B949E',marginBottom:4},
+  setDesc:{fontSize:12,color:'#58A6FF',marginTop:2},
   setBtn:{backgroundColor:'#30363D',borderRadius:8,paddingVertical:10,paddingHorizontal:16,alignItems:'center'},
   setBtnT:{color:'#48C6EF',fontWeight:'600'},
+  notifToggleRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  toggleBtn:{width:52,height:28,borderRadius:14,backgroundColor:'#30363D',justifyContent:'center',paddingHorizontal:2},
+  toggleBtnOn:{backgroundColor:'#48C6EF'},
+  toggleThumb:{width:24,height:24,borderRadius:12,backgroundColor:'#fff'},
+  toggleThumbOn:{transform:[{translateX:24}]},
+  scheduleList:{marginTop:12,paddingTop:12,borderTopWidth:1,borderTopColor:'#30363D'},
+  scheduleItem:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:8},
+  scheduleTime:{width:70,alignItems:'flex-end'},
+  scheduleTimeText:{fontSize:12,fontWeight:'600',color:'#48C6EF'},
+  scheduleInfo:{flex:1},
+  scheduleLabel:{fontSize:13,fontWeight:'600',color:'#E6EDF3'},
+  scheduleDesc:{fontSize:11,color:'#8B949E',marginTop:2},
   danger:{marginTop:24,alignItems:'center'},
   dangerT:{color:'#F85149',fontSize:15,fontWeight:'600'},
 
